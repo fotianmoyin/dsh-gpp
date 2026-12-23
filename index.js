@@ -16,6 +16,8 @@ const EVENTS_PATH = '/api/viewworker/events'
 const PROJECTION_KEY = 'viewworker'
 const CONTROL_PROJECTION_KEY = 'viewworkerControl'
 const CONTROL_META_KIND = 'viewworker-control'
+const COMMAND_PROJECTION_KEY = 'viewworkerCommand'
+const COMMAND_META_KIND = 'viewworker-command'
 const VIEW_TOOL_NAMES = new Set(['viewworker_render', 'viewworker_render_app', 'viewworker_open'])
 const CONTROL_TOOL_NAMES = new Set(['viewworker_open', 'viewworker_close'])
 const VIEW_ID = /^vw_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -72,6 +74,13 @@ const APP_SKILL_CONTENT = `# 启动 ViewWorker 应用
 - 按文档的“操作与行为”处理事件；只有确实需要更新画面时才重绘。不要因为普通输入、焦点、点击或滚动事件重绘，除非文档要求。
 - 如果应用使用可运行基线，且只需要更新数据（例如问卷提交后回到首页），使用同一个 view_id 再次调用 viewworker_render_app，并传入更新后的 replacements；不要重新生成 HTML。只有确实要改变界面本身时，才使用 viewworker_render 或修改文档中的基线。
 - 页面加载时不能主动发送应用级事件；只有文档约定的合法交互才触发保存或重绘。
+
+## 在聊天中操作界面
+
+- 用户在聊天里要求操作当前界面（例如“选2”“下一题”“提交”）时，这是明确的操作指令，应把意图转换为当前页面支持的命令，用 viewworker_command 发给实时页面；不要重绘或重置页面。
+- 先查看应用文档的命令约定与当前状态。命令对象必须带 type；命令处理器由页面通过 window.viewworker.onCommand(handler) 注册，只有已注册且接受该命令的页面才会改变。
+- 发送后调用 viewworker_events 查看新的交互事件和 viewworker-command-result（data.ok、data.error、data.result）。只有收到成功回执才告诉用户操作已完成；没有回执或 ok:false 时说明页面不支持或拒绝了该命令，不得声称已生效。
+- 如果页面没有命令处理器，不要为了执行聊天操作而擅自重绘页面破坏现有状态；除非用户要求修改页面，否则说明该页面尚不支持聊天操作。
 - 完成后向用户说明应用已启动。`
 
 const APP_SKILL = {
@@ -498,6 +507,9 @@ const BRIDGE_SCRIPT = String.raw`
     finishGesture(null, true)
   })
 
+  var commandHandler = null
+  var handledCommandIds = {}
+
   window.viewworker = {
     emit: function (name, data) {
       flushPendingInputs()
@@ -509,8 +521,36 @@ const BRIDGE_SCRIPT = String.raw`
       }
       queue(event)
       flush()
+    },
+    onCommand: function (handler) {
+      commandHandler = typeof handler === 'function' ? handler : null
     }
   }
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent) return
+    var message = event.data
+    if (!message || message.__viewworker !== true || message.kind !== 'command') return
+    var commandId = typeof message.commandId === 'string' ? message.commandId : ''
+    if (commandId === '') return
+    if (handledCommandIds[commandId]) return
+    handledCommandIds[commandId] = true
+    if (typeof commandHandler !== 'function') {
+      post({ kind: 'command-result', commandId: commandId, ok: false, error: 'this interface does not handle agent commands' })
+      return
+    }
+    try {
+      var result = commandHandler(message.command || {})
+      post({ kind: 'command-result', commandId: commandId, ok: true, result: result === undefined ? null : result })
+    } catch (error) {
+      post({
+        kind: 'command-result',
+        commandId: commandId,
+        ok: false,
+        error: clip(error && error.message ? error.message : String(error), 500)
+      })
+    }
+  })
 
   function ready() {
     post({ kind: 'ready', title: document.title || '' })
@@ -826,6 +866,60 @@ function makeControlProjectionDefinition() {
     },
     wire: {
       viewSchema: controlProjectionSchema,
+      view: state => state,
+    },
+  }
+}
+
+function projectedCommand(value) {
+  if (!isRecord(value)) throw new Error('viewworker: projected command must be an object')
+  const commandId = typeof value.commandId === 'string' ? value.commandId : ''
+  if (commandId === '') throw new Error('viewworker: projected command identifier is missing')
+  const viewId = parseViewId(value.viewId)
+  if (viewId === null) throw new Error('viewworker: projected command view identifier is invalid')
+  if (typeof value.at !== 'number' || !Number.isFinite(value.at)) {
+    throw new Error('viewworker: projected command timestamp is invalid')
+  }
+  if (!isRecord(value.command)) throw new Error('viewworker: projected command payload is invalid')
+  const type = typeof value.command.type === 'string' ? value.command.type.trim() : ''
+  if (type === '') throw new Error('viewworker: projected command type is missing')
+  let command
+  try {
+    command = JSON.parse(JSON.stringify(value.command))
+  } catch {
+    throw new Error('viewworker: projected command payload is not JSON-serializable')
+  }
+  return { commandId, viewId, command, at: value.at }
+}
+
+const commandProjectionSchema = {
+  parse(value) {
+    return value === null || value === undefined ? null : projectedCommand(value)
+  },
+}
+
+function makeCommandProjectionDefinition() {
+  return {
+    key: COMMAND_PROJECTION_KEY,
+    stateVersion: 1,
+    stateSchema: commandProjectionSchema,
+    init: () => null,
+    apply(state, event) {
+      if (event === null || typeof event !== 'object') return state
+      if (event.type !== 'tool/result' && event.type !== 'tool/ptc-dispatch') return state
+      const data = event.data
+      if (!isRecord(data)) return state
+      if (event.type === 'tool/ptc-dispatch' && data.name !== 'viewworker_command') return state
+      const meta = data.meta
+      if (!isRecord(meta) || meta.kind !== COMMAND_META_KIND) return state
+      try {
+        return projectedCommand(meta)
+      } catch {
+        return state
+      }
+    },
+    wire: {
+      viewSchema: commandProjectionSchema,
       view: state => state,
     },
   }
@@ -1446,6 +1540,49 @@ function registerViewWorker(ctx) {
     }
   }
 
+  async function commandView(args, exec) {
+    if (!isRecord(args)) throw new Error('viewworker_command: arguments must be an object')
+    if (!isRecord(args.command)) throw new Error('viewworker_command: command must be an object')
+    const type = typeof args.command.type === 'string' ? args.command.type.trim() : ''
+    if (type === '') throw new Error('viewworker_command: command.type must be a non-empty string')
+    let command
+    try {
+      command = JSON.parse(JSON.stringify(args.command))
+    } catch {
+      throw new Error('viewworker_command: command must be JSON-serializable')
+    }
+    if (Buffer.byteLength(JSON.stringify(command), 'utf8') > 64 * 1024) {
+      throw new Error('viewworker_command: command is too large')
+    }
+    const sessionId = exec.agent && typeof exec.agent.id === 'string' ? exec.agent.id : 'unknown'
+    const current = currentSessionView(exec)
+    const currentId = current ? parseViewId(current.viewId) : null
+    let targetId = currentId
+    if (args.view_id !== undefined && args.view_id !== null && args.view_id !== '') {
+      const requestedId = parseViewId(args.view_id)
+      if (requestedId === null) throw new Error('viewworker_command: view_id is not a ViewWorker view identifier')
+      if (currentId !== null && requestedId !== currentId) {
+        throw new Error('viewworker_command: only the session\'s current interface can be commanded; open it with viewworker_open first')
+      }
+      targetId = requestedId
+    }
+    if (targetId === null) {
+      throw new Error('viewworker_command: no current interface is available; render an interface first')
+    }
+    const view = await getView(targetId)
+    if (view === undefined) throw new Error(`viewworker_command: view "${targetId}" does not exist`)
+    if (view.sessionId !== sessionId) throw new Error('viewworker_command: that view belongs to another session')
+    return {
+      viewId: view.viewId,
+      title: view.title,
+      commandId: randomUUID(),
+      at: Date.now(),
+      command,
+      cursor: view.events.length > 0 ? view.events[view.events.length - 1].seq : 0,
+      eventCount: view.events.length,
+    }
+  }
+
   const renderTool = {
     name: 'viewworker_render',
     description: 'Render or update an interactive interface for the current user. It is available in the ViewWorker tab of the right sidebar and from the Interface opener above the composer. Write a complete, self-contained HTML document with inline CSS and JavaScript; relative asset URLs resolve against the DSH page, so use absolute or data URLs for external assets. The sandbox permits scripts and forms but blocks browser storage, alert/confirm/prompt, popups, downloads, top-level navigation, and same-origin access. The plugin records clicks (with element-local coordinates and target dimensions), typing, changes, focus, form submissions, scrolling, pointer drags on canvas, SVG, and data-viewworker-gesture surfaces (as gesture events with sampled local point paths, bounds, and canvas intrinsic dimensions), and calls the page makes to window.viewworker.emit(name, data). The tab opens automatically when possible. Every captured interaction is delivered back to this session automatically as a ViewWorker notice; you can end your turn after rendering instead of polling. Notices are batched and coalesced, and events already read with viewworker_events are not repeated. Use viewworker_events to inspect stored events by cursor or to wait synchronously for the next event. Pages should call window.viewworker.emit only in response to a user action or a deliberate one-off notice, not on every load or update, since an automatic wake can trigger a render that emits again and creates a loop. To start or update a ViewWorker app from a document with an embedded runnable baseline, use viewworker_render_app instead of sending its HTML.',
@@ -1621,6 +1758,61 @@ function registerViewWorker(ctx) {
     },
   }
 
+  const commandTool = {
+    name: 'viewworker_command',
+    description: 'Send a structured app-defined command to the current live ViewWorker interface without reloading or replacing it. The page handles commands only if its HTML registered window.viewworker.onCommand(handler); the command object must include a non-empty string "type" and may include app-defined fields. Use this for chat-driven operations such as selecting an option, pressing next/previous, or submitting when the user asks in chat instead of clicking. This preserves the interface\'s in-memory state and draft. The call queues delivery through the live page and returns without waiting. Read viewworker_events for resulting interactions and a custom viewworker-command-result event (data.ok is true or false, data.error explains a rejection). If no result arrives, the page may not support commands.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        view_id: {
+          type: 'string',
+          description: 'Current session interface to command. Omit to use the current interface; only the current interface can receive commands.',
+        },
+        command: {
+          type: 'object',
+          additionalProperties: true,
+          properties: {
+            type: { type: 'string', description: 'App-defined command type, such as answer, next, previous, or submit. Must be a non-empty string.' },
+          },
+          required: ['type'],
+          description: 'App-defined command object. The page\'s onCommand handler decides what each type does; additional fields carry its data.',
+        },
+      },
+      required: ['command'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          viewId: { type: 'string' },
+          title: { type: 'string' },
+          commandId: { type: 'string' },
+          at: { type: 'integer' },
+          command: { type: 'object', additionalProperties: true },
+          cursor: { type: 'integer' },
+          eventCount: { type: 'integer' },
+        },
+        required: ['viewId', 'title', 'commandId', 'at', 'command', 'cursor', 'eventCount'],
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `Queued command "${value.command.type}" for live interface "${value.title}" (view ${value.viewId}) without reloading it. Call viewworker_events with after ${value.cursor} to see the resulting interactions and the viewworker-command-result acknowledgement. The page must register window.viewworker.onCommand(handler) and choose to accept the command; check that acknowledgement before telling the user the action succeeded.`,
+      }],
+      presentationMeta: (_args, value) => ({
+        kind: COMMAND_META_KIND,
+        commandId: value.commandId,
+        viewId: value.viewId,
+        command: value.command,
+        at: value.at,
+      }),
+    },
+    async execute(args, exec) {
+      return commandView(args, exec)
+    },
+  }
+
   const eventsTool = {
     name: 'viewworker_events',
     description: 'Read or wait for interaction events captured from a ViewWorker interface. New events normally wake this session automatically; use this tool to inspect the stored trace by cursor, to wait synchronously for the next event, or to catch up. Gesture events retain their full sampled point path in data, with target-local bounds, target display size, intrinsic canvas size, and pointer type. Click events include localX, localY, targetWidth, targetHeight, and canvas intrinsic dimensions. Events returned by this tool are marked as seen and are not repeated in an automatic notice. Returns events whose sequence is greater than after. Set wait_ms above zero to wait for at least one new event before returning; the wait times out and returns no events when nothing arrives. Use the returned cursor as after in the next call so events are not read twice.',
@@ -1676,6 +1868,7 @@ function registerViewWorker(ctx) {
   ctx.effect(() => ctx.tools.register(eventsTool), 'viewworker: events tool')
   ctx.effect(() => ctx.tools.register(openTool), 'viewworker: open tool')
   ctx.effect(() => ctx.tools.register(closeTool), 'viewworker: close tool')
+  ctx.effect(() => ctx.tools.register(commandTool), 'viewworker: command tool')
 
   ctx.effect(() => ctx.connection.fetch.register({
     path: VIEW_PATH,
@@ -1784,4 +1977,5 @@ export async function apply(ctx) {
   ctx.effect(() => ctx.skills.register(APP_SKILL), 'viewworker: application skill')
   await ctx.sessionProjections.register(makeProjectionDefinition())
   await ctx.sessionProjections.register(makeControlProjectionDefinition())
+  await ctx.sessionProjections.register(makeCommandProjectionDefinition())
 }

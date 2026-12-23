@@ -1,7 +1,7 @@
 {
   "name": "@local/viewworker",
-  "version": "1.1.0",
-  "description": "Render agent-authored interfaces in the right sidebar's ViewWorker tab; user clicks, inputs, custom events, and pointer-drag gesture paths automatically wake the agent and stay readable through viewworker_events. Application documents can embed a runnable baseline for fast file-based startup.",
+  "version": "1.2.0",
+  "description": "Render agent-authored interfaces in the right sidebar's ViewWorker tab; user clicks, inputs, custom events, and pointer-drag gesture paths automatically wake the agent and stay readable through viewworker_events. Chat-driven structured commands can operate a live page without reloading it. Application documents can embed a runnable baseline for fast file-based startup.",
   "license": "MIT",
   "author": "fotianmoyin",
   "homepage": "https://github.com/fotianmoyin/dsh-viewworker#readme",

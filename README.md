@@ -58,6 +58,29 @@ Reads interaction events from one view.
 
 The result carries the events, the next cursor, the total stored count, a truncated flag, and whether the wait timed out. Call it again with the returned cursor to read only new events. Events returned by this tool are counted as seen, so they are not repeated in an automatic notice.
 
+### `viewworker_command`
+
+Sends an app-defined structured command to the session's current live interface without reloading or replacing it. This is how the agent carries out a chat request such as “select option 2” on an interface that supports commands; the page keeps its in-memory state.
+
+- `view_id`: optional current view identifier. Only the session's current interface can receive commands.
+- `command`: an object with a non-empty string `type` plus optional app-specific fields. The application defines what each command type means.
+
+The call returns once the command is queued for the live page. The page handles it only if its HTML registered `window.viewworker.onCommand(handler)`. Every attempt produces a custom `viewworker-command-result` event with `data.commandId`, `data.ok`, and either `data.error` (rejected) or `data.result` (the handler's return value). Read `viewworker_events` after the returned cursor to confirm the acknowledgement and see any click, change, input, or custom events caused by the command. A page without a command handler replies with `ok:false`; the agent must not claim the action succeeded without a successful acknowledgement.
+
+For example, a page can register a handler that reuses its normal UI behaviour:
+
+```js
+window.viewworker.onCommand(function (command) {
+  if (command.type === 'select') {
+    const option = document.querySelector(`[data-value="${command.value}"]`)
+    if (!option) throw new Error('No such option')
+    option.click()
+    return { selected: command.value }
+  }
+  throw new Error('Unsupported command: ' + command.type)
+})
+```
+
 ### Automatic wake-up
 
 Every accepted interaction event — click, input, change, focus, submit, scroll, gesture, and page-emitted custom events — is delivered back to the view's owning agent as a new turn using a bounded ViewWorker notice. The notice identifies the view, summarizes the event range, lists recent event JSON, and points the agent at `viewworker_events` for the complete trace. Gesture rows in the notice show target, bounds, size, and point count but omit the full point list to keep the notice bounded; the full path remains in the stored event. It is produced automatically and is not a message typed by the user.
@@ -90,6 +113,8 @@ The generated page is loaded into an iframe with `sandbox="allow-scripts allow-f
 
 The injected bridge provides `window.viewworker.emit(name, data)` for application-level events. Those events reach the agent as `type: "custom"` with the given name and a bounded JSON value. Automated events use these types: `click`, `input`, `change`, `focus`, `submit`, `scroll`, `gesture`, and `custom`. Password field values are redacted. Input values are clipped, input events are debounced by field, and scroll events are throttled. A pending input is flushed before a click, change, focus, submit, page hide, or custom event so the recorded event order stays readable. Call `emit` only in response to user action or a deliberate one-off notice; emitting on every load or update can make an automatic wake trigger a render that emits again in a loop. Because focus and scroll are captured too, autofocusing a field or scrolling the page can itself wake the agent.
 
+The bridge also provides `window.viewworker.onCommand(handler)` so a page can accept structured commands sent by `viewworker_command`. The handler runs synchronously in the sandboxed page and receives the command object. Its return value becomes `data.result` in the `viewworker-command-result` event; a thrown error becomes `ok:false` with the error message in `data.error`. Registering a handler again replaces the previous one. The bridge ignores repeated deliveries of the same command id for the lifetime of the page. Commands addressed to another view or older than the freshness window are ignored. A page that needs chat-driven actions should validate the command, reuse its normal state transitions and validation, and return a small JSON-serializable summary. The handler must not send app-level events on page load.
+
 Click events include element-local coordinates (`localX`, `localY`) and the target's displayed size, plus intrinsic canvas dimensions when the target is a canvas. This lets the agent map a click onto the interface it generated.
 
 Pointer drags become `gesture` events when a primary pointer is pressed on a `canvas`, an `svg`, or an element with the `data-viewworker-gesture` attribute. The bridge samples the path at up to 80 points, in coordinates local to that surface, and reports the target display size, canvas intrinsic size, path bounds, pointer type, and duration. A gesture is emitted on pointer release or cancellation. It does not prevent the page's own pointer handlers from running, and it does not record hovering without a press. For a visual interaction surface built from ordinary elements, add `data-viewworker-gesture` to its container so circling, dragging, and selection gestures carry an interpretable path. The page's own `window.viewworker.emit` events remain the place for semantic labels, colors, and values.
@@ -103,7 +128,7 @@ Views and their event traces are stored below `$DSH_HOME/viewworker/views/<viewI
 - `meta.json`: title, owner session, HTML, and timestamps.
 - `events.jsonl`: one recorded event per line.
 
-The current interface is carried by the `viewworker` session projection, so the tab title and opener survive a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
+The current interface is carried by the `viewworker` session projection, so the tab title and opener survive a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A `viewworkerCommand` projection delivers one-shot structured commands from `viewworker_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
 
 The ViewWorker tab always shows the session's current interface. A new render, or an explicit open of a different interface, replaces its complete document in place, which resets page-local state such as input values, focus, scroll position, and timers. Opening the current interface and closing the tab do not reload it. Closing leaves the interface current, so the Interface opener stays available. Older views remain in storage addressable by their identifiers but have no dedicated history interface.
 
@@ -115,6 +140,7 @@ The ViewWorker tab always shows the session's current interface. A new render, o
 - Changing the theme setting does not automatically restyle a generated interface. The generated page can use its own CSS; the tab and opener chrome use DSH theme tokens.
 - Hovering without pressing a pointer is not recorded, and interactions after the generated page navigates the frame away are not captured. A form submission is recorded, but the page it navigates to is outside the captured flow.
 - The tab header's interaction count is host-confirmed: it is initialized from the view's stored count and updated from accepted event batches. The Interface opener shows only the title, not a count.
+- `viewworker_command` can only target the owning session's current interface. Delivery is one-way: the page decides whether to accept the command, and its handler executes with the same sandbox restrictions as the page script. Command results are recorded as ordinary custom events, so they share the event size and count limits.
 
 ## License
 

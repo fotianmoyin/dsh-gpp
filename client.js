@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
     const FRESH_VIEW_MS = 120_000
     const CONTROL_STORAGE_PREFIX = 'viewworker.control.v1:'
     const handledControls = new Map()
+    const handledCommands = new Set()
     function newClientId() {
       try {
         const c = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined
@@ -429,6 +430,21 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function normalizeCommand(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+      if (typeof value.commandId !== 'string' || value.commandId === '') return null
+      if (typeof value.viewId !== 'string' || !VIEW_ID.test(value.viewId)) return null
+      if (typeof value.at !== 'number' || !Number.isFinite(value.at)) return null
+      if (!value.command || typeof value.command !== 'object' || Array.isArray(value.command)) return null
+      if (typeof value.command.type !== 'string' || value.command.type === '') return null
+      return {
+        commandId: value.commandId,
+        viewId: value.viewId,
+        command: value.command,
+        at: value.at,
+      }
+    }
+
     function isFreshControl(control) {
       return Date.now() - control.at < FRESH_VIEW_MS
     }
@@ -511,6 +527,7 @@ window.__ModuleLoader__.load({
     function ViewWorkerTab(props) {
       const t = typeof props.t === 'function' ? props.t : key => key
       const view = normalizeView(props.useProjection('viewworker'))
+      const command = normalizeCommand(props.useProjection('viewworkerCommand'))
       const loadKey = view === null ? '' : `${view.viewId}:${view.renderId}:${view.stamp}`
 
       const [frameState, setFrameState] = React.useState({ key: '', status: 'idle', html: '' })
@@ -563,11 +580,34 @@ window.__ModuleLoader__.load({
           }
           if (message.kind === 'events' && Array.isArray(message.events) && message.events.length > 0) {
             reportEvents(view.viewId, message.events)
+            return
+          }
+          if (message.kind === 'command-result' && typeof message.commandId === 'string') {
+            const data = { commandId: message.commandId, ok: message.ok === true }
+            if (typeof message.error === 'string') data.error = message.error
+            if (message.result !== undefined) data.result = message.result
+            reportEvents(view.viewId, [{ type: 'custom', name: 'viewworker-command-result', ts: Date.now(), data }])
           }
         }
         window.addEventListener('message', onMessage)
         return () => window.removeEventListener('message', onMessage)
       }, [loadKey])
+
+      React.useEffect(() => {
+        if (view === null || command === null || !ready) return
+        if (command.viewId !== view.viewId) return
+        if (Date.now() - command.at >= FRESH_VIEW_MS) return
+        if (handledCommands.has(command.commandId)) return
+        const frame = frameRef.current
+        if (!frame || !frame.contentWindow) return
+        handledCommands.add(command.commandId)
+        frame.contentWindow.postMessage({
+          __viewworker: true,
+          kind: 'command',
+          commandId: command.commandId,
+          command: command.command,
+        }, '*')
+      }, [ready, loadKey, command === null ? '' : command.commandId])
 
       React.useEffect(() => {
         if (view === null) return undefined

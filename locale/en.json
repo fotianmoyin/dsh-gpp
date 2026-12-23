@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "ViewWorker",
-    "description": "Render agent-authored interfaces in the right sidebar's ViewWorker tab; clicks with local coordinates, inputs, custom events, and pointer-drag gesture paths automatically wake the agent and remain readable through viewworker_events. The Interface opener above the composer keeps the latest interface reachable. Application documents can embed a runnable baseline and launch directly through viewworker_render_app without regenerating HTML. Generated HTML runs in a sandbox and its network calls are not captured."
+    "description": "Render agent-authored interfaces in the right sidebar's ViewWorker tab; clicks with local coordinates, inputs, custom events, and pointer-drag gesture paths automatically wake the agent and remain readable through viewworker_events. Chat-driven structured commands can operate a live page without reloading it. The Interface opener above the composer keeps the latest interface reachable. Application documents can embed a runnable baseline and launch directly through viewworker_render_app without regenerating HTML. Generated HTML runs in a sandbox and its network calls are not captured."
   }
 }

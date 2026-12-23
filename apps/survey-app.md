@@ -3,13 +3,13 @@ viewworker-app: true
 app-id: survey-app
 app-name: 调查问卷应用
 app-title: 调查问卷
-app-version: "1.2"
+app-version: "1.3"
 ---
 
 # 调查问卷应用
 
 > 应用 ID：survey-app
-> 文档版本：1.2
+> 文档版本：1.3
 > 保存时间：2026-12-23
 > 更新时间：2026-12-23
 > 界面标题：调查问卷
@@ -22,6 +22,7 @@ app-version: "1.2"
 - 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/viewworker/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。
 - 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `viewworker_render_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
 - 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。
+- 用户可以在聊天中要求操作界面。Agent 用 `viewworker_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.viewworker.onCommand` 处理，并以 `viewworker-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
 
 ## 1. 应用目标
 
@@ -185,6 +186,28 @@ app-version: "1.2"
 - 每次执行/重新执行应用时，页面都必须从 JSON 数据目录重新加载已保存答卷。
 - 因为答题页每次只构建当前题目，agent 重新渲染时应保持这一实现方式，不能退回到一次性构建全部题目的界面。
 
+### 5.7 聊天操作
+
+- 用户可以在聊天中要求操作当前问卷页面（例如“选2”“下一题”“提交”）。Agent 把自然语言意图转换为下面的结构化命令，用 `viewworker_command` 发送给当前视图，不重绘页面。
+- 页面启动时通过 `window.viewworker.onCommand(runAgentCommand)` 注册命令处理器。命令复用与手动点击相同的状态和校验逻辑，不绕过必答校验、提交确认或 `survey-submit` 校验。
+- 每条命令产生一条自定义事件 `viewworker-command-result`：`data.commandId` 标识命令，`data.ok` 表示页面是否接受，`data.error` 是中文拒绝原因，`data.result` 含 `message`、`answer` 或 `state`。`data.result.state` 汇总当前 `view`、`phase`、`index`、`questionId`、`answered`、`total`、`submitted`。
+
+| 命令 type | 其他字段 | 行为 |
+| --- | --- | --- |
+| start-new | — | 在首页开始一份空白新答卷（等同点击“开始新的答卷”） |
+| answer | option 或 value | 为当前题目作答。option 是 1 起的选项序号：单选题按选项顺序，评分题和 NPS 题按从最小值起的序号，多选题切换该选项，文本题不可用。value 是精确答案：单选题为选项文本，评分题和 NPS 题为数值，多选题为选项文本数组，文本题为字符串（也可用 text 表示文本） |
+| next（或 skip） | — | 触发当前主按钮（下一题、跳过、检查未答题或查看并提交）；主按钮不可用时拒绝 |
+| previous（或 prev） | — | 返回上一题；仅首次作答阶段可用 |
+| review | — | 尝试进入提交确认页；有未作答题时进入补答流程 |
+| submit | — | 仅提交确认页可用；等同点击“提交问卷”，校验通过后发出 `survey-submit` |
+| edit | — | 在提交确认页返回修改，回到第 1 题 |
+| home | — | 返回首页；答题页已有答案时打开页面内离开确认层 |
+| confirm-leave / cancel-leave | — | 在离开确认层中确认放弃当前草稿并返回首页，或取消 |
+| view-response | responseId | 在首页打开一份已保存答卷的只读详情 |
+
+- 拒绝的命令返回 `ok:false` 和中文 `error`，页面状态与草稿保持不变。
+- 命令回执只确认页面已处理操作；页面产生的 click、change、input 等普通交互仍照常采集，也不会因此触发重绘。
+
 ## 6. 数据持久化与 JSON 格式
 
 ### 6.1 存储位置
@@ -246,6 +269,7 @@ app-version: "1.2"
 - ViewWorker 自动捕获页面上的 `click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture`、`custom` 等交互。`survey-submit` 在 ViewWorker 中表现为 `custom` 事件。
 - Agent 可以通过 `viewworker_events` 读取 `survey-submit` 的完整数据；提交数据只在输入、焦点等普通交互之后发送。
 - Agent 收到普通交互事件时不得重建页面；只有收到合法 `survey-submit` 并完成保存后，才重新渲染为首页。
+- 页面启动时注册 `window.viewworker.onCommand(runAgentCommand)`，接受第 5.7 节的聊天命令；每条命令通过自定义事件 `viewworker-command-result` 回执，不改变页面的持久化数据格式。
 - 页面不能使用 `localStorage`、`sessionStorage`、Cookies、`alert`/`confirm`、下载或顶层导航；均不依赖它们。
 - 页面在加载时只渲染首页；答题时只渲染当前题目的 DOM。重新执行应用时，agent 也应保持这一加载方式。
 
@@ -275,12 +299,14 @@ app-version: "1.2"
 - 应用文档位置：`apps/survey-app.md`。
 - 数据存储约定来自 `apps/README.md`：运行数据存放在 `$DSH_HOME/viewworker/app-data/<应用ID>/` 下。
 - 重新执行时，应优先使用本文件第 11 节内嵌的可运行基线和当前数据目录，而不是依赖某个旧的视图 HTML 快照或重新生成页面。
+- 2026-12-23 的 v1.3 为同一视图加入聊天命令处理器；已打开的旧页面需用更新后的文档经 `viewworker_render_app` 重新渲染，才能接受 `viewworker_command`。
 
 ## 10. 版本记录
 
 - `2026-12-23` v1.0：首次保存调查问卷应用。包含 10 题客户满意度问卷、跳题与乱序作答、提交前全量校验、JSON 答卷存储、已作答答卷查看和开始新答卷。
 - `2026-12-23` v1.1：答题流程改为每页只显示一个题目；保留跳过和上一题；在最后一题后进入补答流程，所有未答题补答完成后才进入独立的提交确认页；提交确认页汇总全部答案并执行最终提交。数据格式不变。
 - `2026-12-23` v1.2：在文档末尾内嵌可运行基线 HTML 和运行数据注入标记，启动和常规重绘可直接由 `viewworker_render_app` 读取，不再需要重新生成整页 HTML。界面需求与数据格式不变。
+- `2026-12-23` v1.3：加入聊天操作。基线注册 `window.viewworker.onCommand`，支持开始答卷、选择答案、上一题/下一题、提交、返回修改、返回首页和查看答卷等结构化命令，并用 `viewworker-command-result` 回执；手动点击与聊天操作共用同一份状态和校验。数据格式不变。
 
 ## 11. 可运行基线（HTML）
 
@@ -1320,6 +1346,174 @@ app-version: "1.2"
       els.editButton.disabled = true;
       els.reviewBackButton.disabled = true;
       els.submitPending.hidden = false;
+    }
+
+    function commandSummary() {
+      var question = state.view === 'survey' ? questions[state.index] : null;
+      return {
+        view: state.view,
+        phase: state.phase,
+        index: state.index,
+        questionId: question ? question.id : null,
+        answered: questions.length - countMissing(),
+        total: questions.length,
+        submitted: state.submitted
+      };
+    }
+
+    function clickRadioValue(question, value) {
+      var inputs = els.questionHost.querySelectorAll('input[type="radio"]');
+      for (var i = 0; i < inputs.length; i += 1) {
+        if (inputs[i].value === String(value)) {
+          inputs[i].click();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function setCheckedValue(question, value) {
+      if (!isAllowedAnswer(question, value)) {
+        throw new Error('答案不符合当前题目的要求');
+      }
+      if (question.type === 'textarea') {
+        var textarea = els.questionHost.querySelector('textarea');
+        if (!textarea) throw new Error('当前页面没有文本输入框');
+        textarea.value = value;
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      if (question.type === 'multi') {
+        var boxes = els.questionHost.querySelectorAll('input[type="checkbox"]');
+        for (var i = 0; i < boxes.length; i += 1) {
+          var shouldCheck = value.indexOf(boxes[i].value) !== -1;
+          if (boxes[i].checked !== shouldCheck) boxes[i].click();
+        }
+        return;
+      }
+      if (!clickRadioValue(question, value)) throw new Error('当前页面找不到该选项');
+    }
+
+    function runAgentCommand(command) {
+      if (!command || typeof command !== 'object') throw new Error('无效的命令');
+      var type = typeof command.type === 'string' ? command.type : '';
+      if (type === 'start-new') {
+        if (state.view !== 'home') throw new Error('只有首页可以开始新的答卷');
+        els.startNewButton.click();
+        return { message: '已开始新的答卷', state: commandSummary() };
+      }
+      if (type === 'answer') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在可作答的答题页面');
+        var question = questions[state.index];
+        if (command.option !== undefined && command.option !== null) {
+          if (question.type === 'textarea') throw new Error('文本题请用 value 提供文字');
+          if (typeof command.option !== 'number' || Math.floor(command.option) !== command.option) {
+            throw new Error('option 必须是选项序号整数');
+          }
+          var ordinal = command.option;
+          var count = question.type === 'single' || question.type === 'multi'
+            ? question.options.length
+            : question.max - question.min + 1;
+          if (ordinal < 1 || ordinal > count) throw new Error('选项序号超出范围');
+          if (question.type === 'single') {
+            setCheckedValue(question, question.options[ordinal - 1]);
+          } else if (question.type === 'multi') {
+            var boxes = els.questionHost.querySelectorAll('input[type="checkbox"]');
+            var target = question.options[ordinal - 1];
+            for (var i = 0; i < boxes.length; i += 1) {
+              if (boxes[i].value === String(target)) { boxes[i].click(); break; }
+            }
+          } else {
+            setCheckedValue(question, question.min + ordinal - 1);
+          }
+        } else if (command.value !== undefined) {
+          var supplied = command.value;
+          if (question.type === 'textarea') supplied = supplied === null ? '' : String(supplied);
+          setCheckedValue(question, supplied);
+        } else if (typeof command.text === 'string') {
+          if (question.type !== 'textarea') throw new Error('当前题目不使用文本输入');
+          setCheckedValue(question, command.text);
+        } else {
+          throw new Error('answer 需要 option 或 value');
+        }
+        return {
+          message: '已选择',
+          answer: finalAnswerValue(question),
+          state: commandSummary()
+        };
+      }
+      if (type === 'next' || type === 'skip') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在答题页面');
+        if (els.nextButton.disabled) throw new Error('当前题目必须作答，不能跳过');
+        var label = els.nextButton.textContent;
+        els.nextButton.click();
+        return { message: '已执行：' + label, state: commandSummary() };
+      }
+      if (type === 'previous' || type === 'prev') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在答题页面');
+        if (els.prevButton.hidden || els.prevButton.disabled) throw new Error('当前没有上一题');
+        els.prevButton.click();
+        return { message: '已返回上一题', state: commandSummary() };
+      }
+      if (type === 'review') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在答题页面');
+        openReview();
+        return { message: '已进入提交确认或补答流程', state: commandSummary() };
+      }
+      if (type === 'submit') {
+        if (state.view !== 'review') throw new Error('只有提交确认页可以提交问卷');
+        if (state.submitted) throw new Error('这份答卷已经提交');
+        if (countMissing() > 0) throw new Error('仍有未作答题目，不能提交');
+        els.submitButton.click();
+        if (!state.submitted) throw new Error('提交未能发送，请查看页面提示');
+        return { message: '答卷已提交，正在保存', state: commandSummary() };
+      }
+      if (type === 'edit') {
+        if (state.view !== 'review' || state.submitted) throw new Error('当前不在可修改的提交确认页');
+        els.reviewBackButton.click();
+        return { message: '已返回修改', state: commandSummary() };
+      }
+      if (type === 'home') {
+        if (state.view === 'home') return { message: '已在首页', state: commandSummary() };
+        if (state.view === 'detail') {
+          els.detailBackButton.click();
+          return { message: '已返回首页', state: commandSummary() };
+        }
+        if (state.view === 'survey') {
+          var hasAnswer = questions.some(function (question) { return isQuestionAnswered(question); });
+          if (hasAnswer) {
+            openLeaveModal();
+            return { message: '已请求返回首页，等待确认放弃当前草稿', state: commandSummary() };
+          }
+          clearDraft();
+          goHome();
+          return { message: '已返回首页', state: commandSummary() };
+        }
+        throw new Error('当前页面无法直接返回首页');
+      }
+      if (type === 'confirm-leave') {
+        if (els.leaveModal.hidden) throw new Error('当前没有等待确认的离开请求');
+        els.leaveConfirmButton.click();
+        return { message: '已放弃草稿并返回首页', state: commandSummary() };
+      }
+      if (type === 'cancel-leave') {
+        if (els.leaveModal.hidden) throw new Error('当前没有等待确认的离开请求');
+        els.leaveCancelButton.click();
+        return { message: '已取消返回首页', state: commandSummary() };
+      }
+      if (type === 'view-response') {
+        if (state.view !== 'home') throw new Error('只有首页可以查看已保存答卷');
+        if (typeof command.responseId !== 'string' || command.responseId === '') throw new Error('view-response 需要 responseId');
+        var found = state.responses.some(function (response) { return response.responseId === command.responseId; });
+        if (!found) throw new Error('找不到这份已保存答卷');
+        openDetail(command.responseId);
+        return { message: '已打开答卷', state: commandSummary() };
+      }
+      throw new Error('不支持的命令类型：' + type);
+    }
+
+    if (window.viewworker && typeof window.viewworker.onCommand === 'function') {
+      window.viewworker.onCommand(runAgentCommand);
     }
 
     els.startNewButton.addEventListener('click', startNewSurvey);
