@@ -1,0 +1,53 @@
+{
+  "name": "@local/viewworker",
+  "version": "1.1.0",
+  "description": "Render agent-authored interfaces in the right sidebar's ViewWorker tab; user clicks, inputs, custom events, and pointer-drag gesture paths automatically wake the agent and stay readable through viewworker_events. Application documents can embed a runnable baseline for fast file-based startup.",
+  "license": "MIT",
+  "author": "fotianmoyin",
+  "homepage": "https://github.com/fotianmoyin/dsh-viewworker#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fotianmoyin/dsh-viewworker.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fotianmoyin/dsh-viewworker/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "interactive-ui",
+    "viewworker"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "icon.svg",
+    "apps/*.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  }
+}

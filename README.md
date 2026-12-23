@@ -1,0 +1,121 @@
+# ViewWorker
+
+ViewWorker lets an agent generate an interactive interface as a self-contained HTML document and see what the user does in it. The current interface of a session is shown in the **ViewWorker** tab of the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The **Interface** opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a ViewWorker notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `viewworker_events`.
+
+## Installation
+
+ViewWorker is a DSH plugin bundle. Install it with the DSH plugin manager from the latest release tarball:
+
+```sh
+dsh plugin add https://github.com/fotianmoyin/dsh-viewworker/releases/latest/download/viewworker.tgz
+```
+
+Alternatively, install it from this repository URL or through a configured plugin market. The profile applies the bundle immediately when hot reload is available; otherwise restart DSH after installation. After installation, the five `viewworker_*` tools and the `viewworker-apps` skill are available in sessions.
+
+## Tools
+
+### `viewworker_render`
+
+Renders or updates an interface from a complete HTML document.
+
+- `title`: short title shown in the interface tab and opener.
+- `html`: self-contained HTML with inline CSS and JavaScript, up to 2 MiB.
+- `view_id`: optional existing view to update. Omit it to create a new interface.
+
+A new render makes a best-effort attempt to surface the ViewWorker tab without stealing focus from non-empty text: it opens a tab when none is open and expands the sidebar when the tab exists in a collapsed column. Auto-open is evaluated once at render time. If it skips while the user is typing, the Interface opener above the composer opens the tab, expands a collapsed sidebar, and focuses the current interface. A tab that is already open behind another tab in an expanded sidebar stays where it is until that opener is used. The result identifies the view and its current event cursor. The agent can end its turn after rendering; new interactions are delivered automatically.
+
+### `viewworker_render_app`
+
+Renders or updates an interface from a workspace file without sending its HTML through the model.
+
+- `path`: a Markdown ViewWorker application document with an embedded baseline, or a self-contained HTML file. Relative paths resolve against the session workspace, and the file must stay inside it.
+- `title`: optional title override. Otherwise the document's `app-title`, its first heading, or the HTML title or file name is used.
+- `view_id`: optional existing view to update. Omit it to create a new interface.
+- `replacements`: optional JSON values keyed by runtime data markers in the baseline. A marker wraps its current default as `/*__VIEWWORKER_DATA_START__:key*/value/*__VIEWWORKER_DATA_END__:key*/`; provided keys replace the value, omitted keys keep their defaults, and unknown keys are rejected.
+
+For a Markdown document, the tool reads the block between `<!-- viewworker-runtime-html:start -->` and `<!-- viewworker-runtime-html:end -->`. A document without those markers may contain exactly one `html` code block instead. This is the fast path for “启动xxx应用”: the model locates the document, reads the requirements and runtime data, and passes only the path plus a small `replacements` object. It does not regenerate the interface HTML, which is the usual reason a first launch in a new environment is slow. Rendering, storage, projections, auto-open, and interaction capture are identical to `viewworker_render`.
+
+### `viewworker_open`
+
+Opens or reveals a stored interface in the ViewWorker tab without rendering new HTML.
+
+- `view_id`: optional stored interface to open. Omit it to open the session's current interface.
+
+Opening the current interface preserves its live page state and does not reload the page. Opening a different interface makes it the session's current interface; an already-open ViewWorker tab loads that stored HTML, which resets the previous page's local state. The tab is opened or focused, and a collapsed sidebar is expanded. Only interfaces owned by the owning session can be opened. Stored HTML and event history are not modified; use `viewworker_render` or `viewworker_render_app` to change an interface.
+
+### `viewworker_close`
+
+Closes the ViewWorker tab for the session. This closes only the displayed interface. The stored view, its HTML, and its event history remain unchanged and can be reopened with `viewworker_open` or the Interface opener. If no ViewWorker tab is open, the request is a no-op. Closing never deletes an interface or its data.
+
+### `viewworker_events`
+
+Reads interaction events from one view.
+
+- `view_id`: the view returned by `viewworker_render` or `viewworker_render_app`.
+- `after`: the last event sequence already read; defaults to 0.
+- `wait_ms`: optional wait for a new event, up to 300000 milliseconds; defaults to 0.
+- `limit`: optional maximum events to return, 1 through 100; defaults to 50.
+
+The result carries the events, the next cursor, the total stored count, a truncated flag, and whether the wait timed out. Call it again with the returned cursor to read only new events. Events returned by this tool are counted as seen, so they are not repeated in an automatic notice.
+
+### Automatic wake-up
+
+Every accepted interaction event — click, input, change, focus, submit, scroll, gesture, and page-emitted custom events — is delivered back to the view's owning agent as a new turn using a bounded ViewWorker notice. The notice identifies the view, summarizes the event range, lists recent event JSON, and points the agent at `viewworker_events` for the complete trace. Gesture rows in the notice show target, bounds, size, and point count but omit the full point list to keep the notice bounded; the full path remains in the stored event. It is produced automatically and is not a message typed by the user.
+
+A burst is coalesced: a notice waits for a 350 ms quiet period, and continuous interaction during an idle period is still delivered at least every 1.5 s. When the agent already has a turn in flight, unseen events are held until that turn finishes, then delivered together. If the active turn reads the events itself through `viewworker_events`, they are removed from the pending notice, so the agent does not receive the same interaction twice. After a Host restart, auto-wake starts from the stored event tail; older events remain readable but are not replayed.
+
+A typical agent loop is now: call `viewworker_render` and finish the turn. New interactions are delivered automatically as merged notices; while the agent is idle, each notice starts a new turn, and the agent can respond or call `viewworker_render` again. Use `viewworker_events` with `wait_ms` only when the agent specifically needs to block inside the current turn until an interaction arrives. Automatic wake delivery is best-effort; the stored event trace remains the source of truth if a turn is cancelled or a notice cannot be delivered.
+
+## Application documents and start skill
+
+An application can be shared as a single Markdown document placed in a DSH workspace. App documents start with YAML front matter:
+
+```yaml
+---
+viewworker-app: true
+app-id: survey-app
+app-name: 调查问卷应用
+app-title: 调查问卷
+app-version: "1.2"
+---
+```
+
+The document also embeds its runnable baseline HTML between `<!-- viewworker-runtime-html:start -->` and `<!-- viewworker-runtime-html:end -->`. Run-specific data can be marked inside that HTML with `/*__VIEWWORKER_DATA_START__:key*/default/*__VIEWWORKER_DATA_END__:key*/` blocks.
+
+ViewWorker registers the model-facing `viewworker-apps` skill at runtime. When the user says “启动xxx应用”, “执行应用 xxx”, “运行xxx应用”, or “打开xxx应用”, the skill guides the agent to locate the matching document in the current workspace, read its requirements and runtime data, and start the interface. When the document has an embedded baseline, the agent uses `viewworker_render_app` with the document path and a small `replacements` object. This is the fast path: the HTML is read from the file by the Host rather than regenerated by the model. Documents without an embedded baseline fall back to `viewworker_render`. A document's saved view IDs are local references and are not portable between sessions; a shared document is executed in the receiving environment and produces its own view. The complete workflow, metadata rules, fast-start markers, and optional data sharing are documented in [apps/README.md](apps/README.md).
+
+## Generated interface contract
+
+The generated page is loaded into an iframe with `sandbox="allow-scripts allow-forms"`. It cannot read the DSH page, its storage, or its authenticated API responses. Browser storage (`localStorage`, `sessionStorage`, cookies), `alert`/`confirm`/`prompt`, popups, downloads, and top-level navigation are unavailable. The page is self-contained: relative asset URLs resolve against the DSH page rather than the generated document, so external assets should use absolute or data URLs.
+
+The injected bridge provides `window.viewworker.emit(name, data)` for application-level events. Those events reach the agent as `type: "custom"` with the given name and a bounded JSON value. Automated events use these types: `click`, `input`, `change`, `focus`, `submit`, `scroll`, `gesture`, and `custom`. Password field values are redacted. Input values are clipped, input events are debounced by field, and scroll events are throttled. A pending input is flushed before a click, change, focus, submit, page hide, or custom event so the recorded event order stays readable. Call `emit` only in response to user action or a deliberate one-off notice; emitting on every load or update can make an automatic wake trigger a render that emits again in a loop. Because focus and scroll are captured too, autofocusing a field or scrolling the page can itself wake the agent.
+
+Click events include element-local coordinates (`localX`, `localY`) and the target's displayed size, plus intrinsic canvas dimensions when the target is a canvas. This lets the agent map a click onto the interface it generated.
+
+Pointer drags become `gesture` events when a primary pointer is pressed on a `canvas`, an `svg`, or an element with the `data-viewworker-gesture` attribute. The bridge samples the path at up to 80 points, in coordinates local to that surface, and reports the target display size, canvas intrinsic size, path bounds, pointer type, and duration. A gesture is emitted on pointer release or cancellation. It does not prevent the page's own pointer handlers from running, and it does not record hovering without a press. For a visual interaction surface built from ordinary elements, add `data-viewworker-gesture` to its container so circling, dragging, and selection gestures carry an interpretable path. The page's own `window.viewworker.emit` events remain the place for semantic labels, colors, and values.
+
+ViewWorker reports interaction geometry, not screenshots or canvas pixels. Because the agent generated the interface, it can map local coordinates onto the elements it created. A page that needs the agent to know values beyond geometry should also call `window.viewworker.emit` with those values.
+
+## Storage and lifetime
+
+Views and their event traces are stored below `$DSH_HOME/viewworker/views/<viewId>/`:
+
+- `meta.json`: title, owner session, HTML, and timestamps.
+- `events.jsonl`: one recorded event per line.
+
+The current interface is carried by the `viewworker` session projection, so the tab title and opener survive a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
+
+The ViewWorker tab always shows the session's current interface. A new render, or an explicit open of a different interface, replaces its complete document in place, which resets page-local state such as input values, focus, scroll position, and timers. Opening the current interface and closing the tab do not reload it. Closing leaves the interface current, so the Interface opener stays available. Older views remain in storage addressable by their identifiers but have no dedicated history interface.
+
+## Security and limits
+
+- The interface is untrusted agent-generated content. The sandbox withholds same-origin access, browser storage, modal dialogs, top-level navigation, popups, and downloads.
+- The endpoints serving view HTML and receiving events are part of the authenticated `/api` channel. Only an authenticated owner connection can reach them.
+- The view endpoint adds a restrictive `Content-Security-Policy: sandbox; default-src 'none'; ...` header, so navigating directly to that URL cannot run the generated scripts or embed the page. Inside the tab, the generated page's scripts run in the sandboxed iframe and can make network calls; those calls are not captured.
+- Changing the theme setting does not automatically restyle a generated interface. The generated page can use its own CSS; the tab and opener chrome use DSH theme tokens.
+- Hovering without pressing a pointer is not recorded, and interactions after the generated page navigates the frame away are not captured. A form submission is recorded, but the page it navigates to is outside the captured flow.
+- The tab header's interaction count is host-confirmed: it is initialized from the view's stored count and updated from accepted event batches. The Interface opener shows only the title, not a count.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
