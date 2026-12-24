@@ -175,6 +175,8 @@ app-order: 5
   assert.match(homeHtml, /id="screenViewport"/)
   assert.match(homeHtml, /id="screenTrack"/)
   assert.match(homeHtml, /id="overviewScreen"/)
+  assert.match(homeHtml, /id="overviewEmpty"/)
+  assert.match(homeHtml, /id="screenStatus"/)
   assert.match(homeHtml, /id="pager"/)
   assert.match(homeHtml, /id="dock"/)
   assert.match(homeHtml, /data-gpp-gesture/)
@@ -182,6 +184,9 @@ app-order: 5
   assert.match(homeHtml, /dock-app/)
   assert.match(homeHtml, /PAGE_SIZE = 8/)
   assert.match(homeHtml, /DOCK_SIZE = 4/)
+  assert.match(homeHtml, /updateScreenAccessibility/)
+  assert.match(homeHtml, /setAttribute\('inert'/)
+  assert.match(homeHtml, /emitGpp\('gpp-open-app'/)
 
   const route = fetchRoutes.get('/api/viewworker/view')
   assert.ok(route, 'view route is registered')

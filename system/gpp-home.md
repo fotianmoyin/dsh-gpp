@@ -18,22 +18,23 @@ app-version: "1.1"
 - GPP 是一个基于 AI 的操作系统层，底层通过 ViewWorker 透传界面与用户交互。
 - 每个 GPP 应用都是一份可执行任务清单；主屏以应用图标的形式陈列这些应用。
 - 用户可以通过底部 dock、应用页图标或对话启动应用。
-- 主屏支持多个屏幕：第一屏是系统概览，后续屏幕是应用页；用户可以水平滑动、点击页面指示器或使用左右方向键切换屏幕。
+- 主屏支持多个屏幕：应用页在前，最后一个屏幕是系统概览；用户可以水平滑动、点击页面指示器或使用左右方向键切换屏幕。
 - 点击应用图标产生 `gpp-open-app` 事件，由 GPP 的 AI 系统打开对应应用并继续执行任务；切换主屏屏幕产生 `gpp-home-screen` 事件。
 
 ## 2. 主屏界面
 
 - 全屏、响应式、带系统状态栏；深色/浅色外观跟随 `prefers-color-scheme`。
 - 顶部显示 GPP 系统标识、日期和时间。
-- 第一屏（概览）显示大号时钟、日期、GPP 品牌卡片和“Genuine People Personalities”副标题；底部显示当前应用数量和“向左滑动查看应用”的提示。
-- 概览之后是应用页。每个应用页显示标题、应用数量和一组应用图标；应用按 `order` 排序，每页最多 8 个，应用多于 8 个时自动生成多页。
-- 每个应用页末尾或独立显示空状态：没有应用时显示说明文字。
+- 应用页是第一屏。每个应用页显示标题、应用数量和一组应用图标；应用按 `order` 排序，每页最多 8 个，应用多于 8 个时自动生成多页。
+- 最后一屏（概览）显示大号时钟、日期、GPP 品牌卡片和“Genuine People Personalities”副标题；底部显示当前应用数量和“向右滑动查看应用”的提示。
+- 没有应用时不生成应用页，只显示一屏概览；概览中显示空状态说明，页面指示器和 dock 隐藏。
 - 顶部状态栏、底部页面指示器和 dock 在所有屏幕之间保持固定；屏幕内容在中间的水平轨道中切换。
-- 底部 dock 是一个固定圆角玻璃条，显示按排序取前 4 个应用图标和应用名称；应用少于 4 个时显示全部应用，没有应用时隐藏 dock。
-- 页面指示器显示当前屏幕和总屏幕数，支持点击切换；当前页指示器明显高亮。
+- 底部 dock 是一个固定圆角玻璃条，显示按排序取前 4 个应用图标和应用名称；应用少于 4 个时显示全部应用，没有应用时隐藏 dock。dock 是快捷入口，应用页仍会显示全部应用。
+- 页面指示器显示当前屏幕和总屏幕数，支持点击切换；当前页指示器明显高亮。只有一屏时隐藏页面指示器。
+- 非当前屏幕使用 `inert` 和 `aria-hidden` 移出键盘与辅助技术顺序；页面切换通过 `aria-live` 状态区域播报当前页码和屏幕名称。
 - 最底部显示系统 home indicator。
 - 主屏不显示普通错误弹窗；启动请求通过轻量 toast 反馈，toast 位于 dock 上方。
-- 默认打开概览屏；已经加载的屏幕切换不持久化。
+- 默认打开第一屏应用页；没有应用时默认显示概览。屏幕切换状态不持久化。
 
 ## 3. 应用图标
 
@@ -42,6 +43,7 @@ app-version: "1.1"
 - `color` 为合法的十六进制颜色；缺失或非法时使用系统配色。
 - 图标、名称、提示文字在窄侧边栏中也不能溢出。
 - 图标和名称支持键盘聚焦，按 Enter/Space 与点击等价。
+- 可见名称最多显示两行；按钮的 `title` 同时提供完整名称和摘要，避免长标题被截断后无完整读数。
 - dock 图标使用同一份应用数据和样式，但尺寸更小；每个 dock 按钮都提供“启动 <应用名>”的可访问标签和 `title` 提示。
 
 ## 4. 交互与数据契约
@@ -53,9 +55,10 @@ app-version: "1.1"
 
 - 用户切换屏幕（滑动、点击页面指示器或按左右方向键）后，发送：
 
-  `gpp-home-screen`，数据为 `{ "pageIndex": 0, "pageId": "overview", "pageTitle": "概览", "pageCount": 2, "source": "swipe" }`。
+  `gpp-home-screen`，数据为 `{ "pageIndex": 0, "pageId": "apps-1", "pageTitle": "应用", "pageCount": 2, "source": "swipe" }`。
 
   - `source` 为 `swipe`、`dot` 或 `keyboard`。
+  - 应用页索引从 0 开始，概览是最后一页；没有应用时概览是唯一页面。
   - 初始加载不发送该事件；只点击当前页指示器不发送。
 - 屏幕切换区域 `#screenViewport` 带 `data-gpp-gesture`，因此水平滑动会产生 GPP `gesture` 事件；页面自己发出的 `gpp-home-screen` 提供屏幕语义。
 - 滑动切换使用最多 300 毫秒的点击抑制时间，避免滑动结束时误启动应用；页面指示器和 dock 位于滑动区域之外。
@@ -81,8 +84,8 @@ app-version: "1.1"
     --bg: #edf3ff;
     --bg-2: #f8f0ff;
     --text: #142033;
-    --muted: rgba(20, 32, 51, 0.57);
-    --faint: rgba(20, 32, 51, 0.36);
+    --muted: rgba(20, 32, 51, 0.74);
+    --faint: rgba(20, 32, 51, 0.64);
     --glass: rgba(255, 255, 255, 0.55);
     --glass-strong: rgba(255, 255, 255, 0.78);
     --glass-line: rgba(255, 255, 255, 0.68);
@@ -96,8 +99,8 @@ app-version: "1.1"
       --bg: #080c1c;
       --bg-2: #0f1434;
       --text: #eef4ff;
-      --muted: rgba(238, 244, 255, 0.64);
-      --faint: rgba(238, 244, 255, 0.38);
+      --muted: rgba(238, 244, 255, 0.78);
+      --faint: rgba(238, 244, 255, 0.64);
       --glass: rgba(17, 26, 56, 0.58);
       --glass-strong: rgba(19, 29, 62, 0.78);
       --glass-line: rgba(137, 160, 255, 0.18);
@@ -112,6 +115,7 @@ app-version: "1.1"
   body {
     margin: 0;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
     color: var(--text);
     background:
@@ -144,9 +148,10 @@ app-version: "1.1"
     z-index: 1;
     width: min(100%, 980px);
     height: 100vh;
+    height: 100dvh;
     min-height: 0;
     margin: 0 auto;
-    padding: 18px 20px 12px;
+    padding: calc(18px + env(safe-area-inset-top)) 20px calc(12px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
   }
@@ -333,13 +338,16 @@ app-version: "1.1"
   .app-name {
     width: 100%;
     overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     color: var(--text);
     font-size: 11px;
     font-weight: 600;
     line-height: 1.25;
     text-align: center;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.25);
   }
   @media (prefers-color-scheme: dark) {
@@ -361,13 +369,15 @@ app-version: "1.1"
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-wrap: wrap;
     gap: 2px;
     padding: 6px 0 0;
   }
   .page-dot {
     position: relative;
+    flex: none;
     width: 24px;
-    height: 22px;
+    height: 24px;
     padding: 0;
     border: 0;
     border-radius: 999px;
@@ -400,6 +410,7 @@ app-version: "1.1"
     display: flex;
     align-items: flex-start;
     justify-content: center;
+    flex-wrap: wrap;
     gap: 10px;
     border: 1px solid var(--glass-line);
     border-radius: 26px;
@@ -432,13 +443,16 @@ app-version: "1.1"
   .dock-label {
     width: 100%;
     overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     color: var(--text);
     font-size: 10px;
     font-weight: 600;
     line-height: 1.2;
     text-align: center;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
   }
   .dock-app:hover .dock-icon { transform: translateY(-2px); }
   .dock-app:active .dock-icon { transform: scale(0.95); }
@@ -475,8 +489,19 @@ app-version: "1.1"
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast.error { color: #b42318; }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
   @media (max-width: 460px) {
-    .gpp { padding: 14px 14px 10px; }
+    .gpp { padding: calc(14px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom)); }
     .screen-viewport { margin-top: 12px; }
     .status-date { display: none; }
     .hero { margin-top: 12px; }
@@ -512,13 +537,15 @@ app-version: "1.1"
             <p class="system-note">你的 AI 应用系统。<br>每个应用都是一份<br>可执行的任务清单。</p>
           </aside>
         </section>
+        <div class="empty overview-empty" id="overviewEmpty" hidden>还没有 GPP 应用。<br>把应用需求文档放入工作区，它们会出现在这里。</div>
         <div class="overview-foot">
           <span class="app-count" id="overviewAppCount"></span>
-          <span class="swipe-hint" aria-hidden="true">向左滑动查看应用</span>
+          <span class="swipe-hint" id="swipeHint" aria-hidden="true">向右滑动查看应用</span>
         </div>
       </section>
     </div>
   </div>
+  <div class="sr-only" id="screenStatus" role="status" aria-live="polite"></div>
 
   <nav class="pager" id="pager" aria-label="主屏页面"></nav>
   <nav class="dock" id="dock" aria-label="常用应用" hidden></nav>
@@ -537,7 +564,11 @@ app-version: "1.1"
 
     var viewport = document.getElementById('screenViewport');
     var track = document.getElementById('screenTrack');
+    var overviewScreen = document.getElementById('overviewScreen');
     var overviewAppCount = document.getElementById('overviewAppCount');
+    var overviewEmpty = document.getElementById('overviewEmpty');
+    var swipeHint = document.getElementById('swipeHint');
+    var screenStatus = document.getElementById('screenStatus');
     var pager = document.getElementById('pager');
     var dock = document.getElementById('dock');
     var clock = document.getElementById('clock');
@@ -582,11 +613,24 @@ app-version: "1.1"
       }, 1800);
     }
 
+    function emitGpp(name, data) {
+      var bridge = null;
+      if (window.gpp && typeof window.gpp.emit === 'function') bridge = window.gpp;
+      else if (window.viewworker && typeof window.viewworker.emit === 'function') bridge = window.viewworker;
+      if (!bridge) return false;
+      bridge.emit(name, data);
+      return true;
+    }
+
+    function appTooltip(app) {
+      var label = labelOf(app);
+      var summary = typeof app.summary === 'string' ? app.summary.trim() : '';
+      return summary === '' ? label : label + ' — ' + summary;
+    }
+
     function launch(app) {
-      var bridge = window.gpp || window.viewworker;
-      if (bridge && typeof bridge.emit === 'function') {
+      if (emitGpp('gpp-open-app', { appId: app.id, appName: labelOf(app) })) {
         showToast('正在启动 ' + labelOf(app) + '…', false);
-        bridge.emit('gpp-open-app', { appId: app.id, appName: labelOf(app) });
       } else {
         showToast('GPP 界面桥不可用', true);
       }
@@ -617,7 +661,7 @@ app-version: "1.1"
       button.type = 'button';
       button.className = 'app-tile';
       button.setAttribute('aria-label', '启动 ' + label);
-      if (typeof app.summary === 'string' && app.summary.trim() !== '') button.title = app.summary.trim();
+      button.title = appTooltip(app);
 
       button.appendChild(createIcon(app, index));
       var name = document.createElement('span');
@@ -634,7 +678,7 @@ app-version: "1.1"
       button.type = 'button';
       button.className = 'dock-app';
       button.setAttribute('aria-label', '启动 ' + label);
-      if (typeof app.summary === 'string' && app.summary.trim() !== '') button.title = app.summary.trim();
+      button.title = appTooltip(app);
 
       var icon = createIcon(app, index);
       icon.classList.add('dock-icon');
@@ -661,8 +705,11 @@ app-version: "1.1"
       var oldScreens = track.querySelectorAll('.app-screen');
       for (var i = 0; i < oldScreens.length; i += 1) oldScreens[i].remove();
 
-      var appPageCount = Math.max(1, Math.ceil(sortedApps.length / PAGE_SIZE));
-      pageMeta = [{ id: 'overview', title: '概览' }];
+      var appPageCount = sortedApps.length === 0 ? 0 : Math.ceil(sortedApps.length / PAGE_SIZE);
+      pageMeta = [];
+      overviewEmpty.hidden = sortedApps.length !== 0;
+      swipeHint.hidden = sortedApps.length === 0;
+      pager.hidden = appPageCount === 0;
       overviewAppCount.textContent = sortedApps.length === 0
         ? '还没有应用'
         : sortedApps.length + ' 个应用';
@@ -687,26 +734,19 @@ app-version: "1.1"
         head.appendChild(count);
         section.appendChild(head);
 
-        if (sortedApps.length === 0) {
-          var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.appendChild(document.createTextNode('还没有 GPP 应用。'));
-          empty.appendChild(document.createElement('br'));
-          empty.appendChild(document.createTextNode('把应用需求文档放入工作区，它们会出现在这里。'));
-          section.appendChild(empty);
-        } else {
-          var grid = document.createElement('div');
-          grid.className = 'app-grid';
-          pageApps.forEach(function (app, index) {
-            grid.appendChild(createAppTile(app, page * PAGE_SIZE + index));
-          });
-          section.appendChild(grid);
-        }
+        var grid = document.createElement('div');
+        grid.className = 'app-grid';
+        pageApps.forEach(function (app, index) {
+          grid.appendChild(createAppTile(app, page * PAGE_SIZE + index));
+        });
+        section.appendChild(grid);
 
         track.appendChild(section);
         pageMeta.push({ id: 'apps-' + (page + 1), title: appPageCount > 1 ? '应用 ' + (page + 1) : '应用' });
       }
 
+      track.appendChild(overviewScreen);
+      pageMeta.push({ id: 'overview', title: '概览' });
       pageIndex = Math.min(pageIndex, pageMeta.length - 1);
       renderPager();
       renderDock();
@@ -735,6 +775,26 @@ app-version: "1.1"
         if (i === pageIndex) buttons[i].setAttribute('aria-current', 'true');
         else buttons[i].removeAttribute('aria-current');
       }
+      updateScreenAccessibility();
+    }
+
+    function updateScreenAccessibility() {
+      var screens = track.children;
+      for (var i = 0; i < screens.length; i += 1) {
+        var active = i === pageIndex;
+        screens[i].inert = !active;
+        if (active) {
+          screens[i].removeAttribute('inert');
+          screens[i].removeAttribute('aria-hidden');
+        } else {
+          screens[i].setAttribute('inert', '');
+          screens[i].setAttribute('aria-hidden', 'true');
+        }
+      }
+      var meta = pageMeta[pageIndex];
+      if (meta) {
+        screenStatus.textContent = '第 ' + (pageIndex + 1) + ' 页，共 ' + pageMeta.length + ' 页：' + meta.title;
+      }
     }
 
     function updateTrack(animate) {
@@ -746,10 +806,8 @@ app-version: "1.1"
     }
 
     function emitScreenChange(source) {
-      var bridge = window.gpp || window.viewworker;
-      if (!bridge || typeof bridge.emit !== 'function') return;
       var meta = pageMeta[pageIndex] || { id: 'overview', title: '概览' };
-      bridge.emit('gpp-home-screen', {
+      emitGpp('gpp-home-screen', {
         pageIndex: pageIndex,
         pageId: meta.id,
         pageTitle: meta.title,
@@ -832,6 +890,22 @@ app-version: "1.1"
     viewport.addEventListener('pointermove', moveDrag);
     viewport.addEventListener('pointerup', function (event) { endDrag(event, false); });
     viewport.addEventListener('pointercancel', function (event) { endDrag(event, true); });
+    window.addEventListener('pointerup', function (event) {
+      if (drag && drag.pointerId === event.pointerId) endDrag(event, false);
+    });
+    window.addEventListener('pointercancel', function (event) {
+      if (drag && drag.pointerId === event.pointerId) endDrag(event, true);
+    });
+    viewport.addEventListener('lostpointercapture', function (event) {
+      if (drag && drag.pointerId === event.pointerId) endDrag(event, true);
+    });
+    window.addEventListener('blur', function () {
+      if (drag) {
+        drag = null;
+        suppressClickUntil = 0;
+        updateTrack(true);
+      }
+    });
 
     viewport.addEventListener('click', function (event) {
       if (Date.now() < suppressClickUntil) {
@@ -841,6 +915,8 @@ app-version: "1.1"
     }, true);
 
     viewport.addEventListener('keydown', function (event) {
+      if (event.target !== viewport) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key === 'ArrowLeft') {
         goToPage(pageIndex - 1, 'keyboard');
         event.preventDefault();
@@ -877,5 +953,5 @@ app-version: "1.1"
 
 ## 6. 版本记录
 
-- `2026-12-24` v1.1：新增底部 dock、主屏页面轨道、概览和应用分屏、页面指示器、滑动/方向键切换、`gpp-home-screen` 事件与滑动区域 gesture 捕获。
+- `2026-12-24` v1.1：应用页在前、概览在后；新增底部 dock、主屏页面轨道、页面指示器、滑动/方向键切换、`gpp-home-screen` 事件与滑动区域 gesture 捕获；非当前屏幕使用 `inert`/`aria-hidden`，切换时通过 `aria-live` 播报；补充无应用时的单屏空状态、长标题提示、窄屏换行和移动端安全区适配。
 - `2026-12-24` v1.0：初始 GPP 主屏，显示时钟、系统品牌、应用图标网格和启动事件。
