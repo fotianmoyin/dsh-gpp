@@ -3,7 +3,7 @@ gpp-app: true
 app-id: drawing-app
 app-name: "AI 画板"
 app-title: "AI 画板"
-app-version: "2.3"
+app-version: "2.4"
 app-icon: "🎨"
 app-color: "#e26d3c"
 app-summary: "AI 负责绘制画面，用户用标记笔圈出需要修改的区域"
@@ -12,7 +12,7 @@ app-order: 20
 # AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：2.3
+> 文档版本：2.4
 > 保存时间：2026-12-24
 > 更新时间：2026-12-24
 > 界面标题：AI 画板
@@ -49,10 +49,9 @@ app-order: 20
 
 - 使用全高、全宽画室式页面，页面内容使用视口的全部可用区域，不再限制在 `1040px` 卡片内；支持浅色/暗色页面配色。
 - 画布放在深色画室台面上：台面是深色、带圆角的工作区；画布本身是浅色纸张，外有深色描边、浅色高光边和投影，边界清晰。AI 画作和用户标记都显示在浅色画布内。
-- 顶部标题区：
-  - 小标题：`GPP · AI 画板`。
-  - 标题：`AI 画板`。
-  - 副标题说明 AI 负责绘制，用户只需用标记笔指出要修改的区域，标记不会成为最终画作。
+- 顶部提示区：
+  - 应用内部不再显示应用名或大标题；应用标题由 GPP 标题栏提供。
+  - 只保留一行简短操作提示：AI 负责绘制，用户用标记笔指出要修改的区域，标记不会成为最终画作。
 - 画作信息栏（台面上方、画布上方）：
   - 显示 AI 画作状态点、当前形状数量，状态提醒紧跟在形状数量之后。
   - 状态提醒使用 `role="status"`、`aria-live="polite"`；初始文本 `AI 画作已就绪`，文本过长时截断，避免画板布局跳动。
@@ -220,6 +219,7 @@ app-order: 20
 
 ## 8. 版本记录
 
+- `2026-12-24` v2.4：移除应用内部的应用名和大标题，只保留一行操作提示；标题统一由 GPP 标题栏提供。
 - `2026-12-24` v2.3：新增 `标记` / `移动` 工具切换、鼠标滚轮缩放、双指捏合缩放、双指/鼠标中键右键拖动平移、缩放比例复位按钮，以及 `board-view` 视图导航事件。
 - `2026-12-24` v2.2：画布改为竖幅 `900 × 1200` 并铺满页面剩余空间；新增深色画室台面和清晰画布边框；标记坐标改用屏幕矩阵换算，`board-annotate` 新增画布坐标采样路径。
 - `2026-12-24` v2.1：把状态提醒移动到形状数量之后；标记笔提醒和清除标记按钮合并到画布下方一行。
@@ -315,18 +315,10 @@ app-order: 20
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
-  .eyebrow {
-    color: var(--accent);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-  h1 { margin: 2px 0 0; font-size: 22px; letter-spacing: -0.02em; }
   .subtitle {
-    margin: 3px 0 0;
+    margin: 0;
     max-width: 760px;
     color: var(--muted);
     font-size: 12px;
@@ -507,7 +499,6 @@ app-order: 20
   @media (max-width: 620px) {
     body { padding: 8px; }
     .studio { padding: 8px; border-radius: 16px; }
-    h1 { font-size: 20px; }
     .status { max-width: 200px; }
   }
 </style>
@@ -515,14 +506,10 @@ app-order: 20
 <body>
 <main class="workspace">
   <header class="topbar">
-    <div>
-      <div class="eyebrow">GPP · AI 画板</div>
-      <h1 id="pageTitle">AI 画板</h1>
-      <p class="subtitle">AI 负责绘制画面。你只需用标记笔圈出想调整的区域；标记只用于指示，AI 会据此修改画作。</p>
-    </div>
+    <p class="subtitle" id="canvasHint">AI 负责绘制画面。你只需用标记笔圈出想调整的区域；标记只用于指示，AI 会据此修改画作。</p>
   </header>
 
-  <section class="studio" aria-labelledby="pageTitle">
+  <section class="studio" aria-labelledby="canvasHint">
     <div class="studio-bar">
       <div class="art-meta">
         <span class="ai-pulse" aria-hidden="true"></span>
