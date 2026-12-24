@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "GPP",
-    "description": "GPP is an AI-based application system. Launching GPP presents a system home screen whose icons are executable task lists (apps); click an icon or ask the agent in chat to start an app. An open app has a GPP app bar with Back and Close controls that return to the home screen. ViewWorker underneath transports interfaces and interactions, automatically waking the agent for clicks, inputs, custom events, and pointer-drag paths. Chat-driven structured commands can operate a live page without reloading it. Application documents can embed a runnable baseline and launch without regenerating HTML. Generated HTML runs in a sandbox and its network calls are not captured."
+    "description": "GPP is an AI-based application system. It adds an OS-style home screen whose icons are executable Markdown task lists (apps); click an icon or ask the agent to launch an app. Apps open inside a shared device-like frame with a GPP app bar that returns to the home screen. The bundle includes a survey app and an AI drawing canvas. The interface transport wakes the agent for clicks, inputs, custom events, and pointer-drag paths; chat-driven structured commands operate a live page without reloading it. App documents embed a runnable baseline and launch without regenerating HTML."
   }
 }
