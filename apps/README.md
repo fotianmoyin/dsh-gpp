@@ -1,13 +1,13 @@
-# 应用需求文档库
+# GPP 应用与任务清单库
 
-**一份应用需求文档就是一个“应用”**。本目录集中保存应用，也可以把其中一份文档单独分享到其他人的 DSH 工作区。文档不仅描述需求，还内嵌了可直接运行的基线 HTML，因此对方启动时不需要重新生成整个界面。
+**一份 GPP 应用文档就是一份可执行任务清单，也是一个“应用”**。启动 GPP 后，这些应用以图标形式陈列在 GPP 主屏上；点击图标或在对话中让 AI 启动应用。本目录集中保存应用，也可以把其中一份文档单独分享到其他人的 DSH 工作区。文档不仅描述任务与需求，还内嵌了可直接运行的基线 HTML，因此对方启动时不需要重新生成整个界面。
 
 ## 文档约定
 
 - 每个应用一个 Markdown 文件，文件名使用小写英文和连字符（例如 `drawing-app.md`）。
 - [_template.md](_template.md) 是新应用模板，不是应用。
 - 文档以中文书写，描述应用目标、当前基线、界面结构、操作与行为、ViewWorker 数据契约、验收标准、实现参考和版本记录。
-- 应用文档开头必须有 YAML 元数据块，供 agent 在工作区中识别和匹配应用：viewworker-app: true、app-id、app-name、app-title、app-version；格式见 [_template.md](_template.md)。YAML 之后的中文元数据块继续保留，两处内容保持一致。
+- 应用文档开头必须有 YAML 元数据块，供 GPP 识别并在主屏上展示：gpp-app: true、app-id、app-name、app-title、app-version、app-icon、app-color、app-summary、app-order；格式见 [_template.md](_template.md)。旧文档的 viewworker-app: true 仍会被识别为旧版兼容标记。YAML 之后的中文元数据块继续保留，两处内容保持一致。
 - 文档是应用的持久定义，也是执行应用的依据；每次执行时按文档启动或更新界面，并响应用户的界面操作。
 - 文档末尾必须内嵌可运行基线 HTML，供 `viewworker_render_app` 直接读取。使用 `<!-- viewworker-runtime-html:start -->` 和 `<!-- viewworker-runtime-html:end -->` 包住一个 `html` 代码块；正文需求是权威描述，嵌入的 HTML 是保存时的可运行实现，两者必须保持一致。
 - 需要由 agent 注入的运行数据，在基线 HTML 中用 `/*__VIEWWORKER_DATA_START__:key*/默认值/*__VIEWWORKER_DATA_END__:key*/` 标记。启动时通过 `viewworker_render_app` 的 `replacements` 按 key 替换；没有传入的 key 保留默认值。
@@ -18,15 +18,17 @@
 
 ## 执行方式
 
-当用户说“启动应用 <名称>”、“启动<名称>应用”、“运行<名称>应用”、“运行应用 <名称>”或“执行应用 <名称>”时，agent 应：
+当用户说“启动GPP”“打开GPP”时，agent 调用 `gpp_start` 展示 GPP 主屏。当用户说“启动应用 <名称>”、“启动<名称>应用”、“运行<名称>应用”、“运行应用 <名称>”或“执行应用 <名称>”时，agent 应：
 
-1. 在当前工作区找到并读取对应的应用需求文档（通常在 `apps/` 目录；分享来的文档可在任意路径）。先按文件名和应用名找候选，再核对 YAML 元数据，不要通读所有 Markdown 文件。
+1. 用 `gpp_list_apps` 获取当前工作区和内置的 GPP 应用列表；必要时在当前工作区找到并读取对应的应用文档。每个应用文档就是一份可执行任务清单。先按应用名/标题/文件名匹配，再核对 YAML 元数据，不要通读所有 Markdown 文件。
 2. 读取文档的“快速启动”、正文需求和运行数据。需要注入的数据按文档第 0 节映射成 `replacements`；没有数据时使用基线默认值。
-3. 如果文档包含可运行基线 HTML，直接调用 `viewworker_render_app`，传入文档路径和 `replacements`。不要重新生成、改写或手工复制整份 HTML；该工具会从文档内嵌块读取 HTML 并在保留基线结构的前提下注入数据。
+3. 调用 `gpp_open_app`，传入应用名、标题、ID 或文件名，以及 `replacements`。不要重新生成、改写或手工复制整份 HTML；该工具会从文档内嵌块读取 HTML 并在保留基线结构的前提下注入数据。
 4. 如果文档没有可运行基线，才按需求文档编写界面 HTML，并调用 `viewworker_render` 生成界面。
 5. 通过 ViewWorker 自动捕获用户在界面上的所有交互；需要完整轨迹时调用 `viewworker_events`。
-6. 按文档的“操作与行为”和用户的文字要求处理交互，并通过 ViewWorker 展示结果；需要时按文档的数据契约保存数据。如果只需要更新运行数据，使用同一个 `view_id` 再次调用 `viewworker_render_app`，不要重新生成 HTML。
+6. 按文档的“操作与行为”和用户的文字要求处理交互，并通过 ViewWorker 展示结果；需要时按文档的数据契约保存数据。如果只需要更新运行数据，使用同一个 `view_id` 再次调用 `gpp_open_app`，不要重新生成 HTML。
 7. 如果用户明确要求把本次执行结果保存为新版本，更新对应文档、内嵌基线 HTML 并递增版本号。
+
+点击 GPP 主屏上的应用图标会产生 `gpp-open-app` 事件（包含 `appId`），agent 应将其视为明确启动请求并调用 `gpp_open_app`；AI 也可以直接调用 `gpp_open_app` 启动应用。
 
 ## 打开与关闭应用
 

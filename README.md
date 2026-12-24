@@ -1,18 +1,42 @@
-# ViewWorker
+# GPP (Genuine People Personalities)
 
-ViewWorker lets an agent generate an interactive interface as a self-contained HTML document and see what the user does in it. The current interface of a session is shown in the **ViewWorker** tab of the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The **Interface** opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a ViewWorker notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `viewworker_events`.
+> GPP is the system layer of this project. ViewWorker is the interface-transport component beneath it.
+
+GPP is an AI-based application system. It presents an OS-style home screen in the right sidebar's **GPP** view: GPP apps are shown as icons, and users can start an app by clicking its icon or by asking the agent. Every GPP app is an executable task-list document (a Markdown application document with a runnable baseline and, when needed, persistent runtime data). The GPP home also shows a clock, system branding, and the current app count.
+
+ViewWorker, the interface-transport layer, renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `viewworker_events`.
 
 ## Installation
 
-ViewWorker is a DSH plugin bundle. Install it with the DSH plugin manager from the latest release tarball:
+GPP ships as a DSH plugin bundle containing the GPP system layer and the ViewWorker transport. Install it with the DSH plugin manager from the latest release tarball:
 
 ```sh
 dsh plugin add https://github.com/fotianmoyin/dsh-viewworker/releases/latest/download/viewworker.tgz
 ```
 
-Alternatively, install it from this repository URL or through a configured plugin market. The profile applies the bundle immediately when hot reload is available; otherwise restart DSH after installation. After installation, the five `viewworker_*` tools and the `viewworker-apps` skill are available in sessions.
+Alternatively, install it from this repository URL or through a configured plugin market. The profile applies the bundle immediately when hot reload is available; otherwise restart DSH after installation. After installation, the GPP system tools, the `gpp-apps` skill, and the ViewWorker transport tools are available in sessions.
 
-## Tools
+## GPP system
+
+GPP adds three system-level tools on top of the ViewWorker transport:
+
+### `gpp_start`
+
+Starts GPP and renders the OS-style home screen with app icons. It discovers GPP apps in the current workspace and the apps bundled with GPP, using Markdown documents with `gpp-app: true` (legacy `viewworker-app: true` is still recognized). The home lists the survey and drawing apps from this package, plus any apps found in the workspace. Each tile shows the app's icon, title, and color from its metadata.
+
+### `gpp_list_apps`
+
+Lists discovered GPP apps with their ids, names, document paths, versions, icons, colors, summaries, and source (workspace or bundled). Every app document is an executable task list; the agent can use this list to resolve an app and read its runtime-data contract.
+
+### `gpp_open_app`
+
+Opens a GPP app by id, name, title, or filename. Runtime data can be injected through the app baseline's data markers. It reuses the same ViewWorker transport, so interactions, commands, and the event stream work exactly as for any other ViewWorker interface.
+
+Clicking an app icon on the GPP home emits a `gpp-open-app` custom event with the app id. The automatic wake notice identifies it as a GPP launcher request, and the agent or the `gpp-apps` skill responds by calling `gpp_open_app`. The AI can also start the same app directly with `gpp_open_app`.
+
+The GPP home resource lives in [system/gpp-home.md](system/gpp-home.md). App metadata supports `gpp-app: true`, `app-id`, `app-name`, `app-title`, `app-version`, `app-icon`, `app-color`, `app-summary`, and `app-order`.
+
+## ViewWorker transport tools
 
 ### `viewworker_render`
 
@@ -91,27 +115,31 @@ A typical agent loop is now: call `viewworker_render` and finish the turn. New i
 
 ## Application documents and start skill
 
-An application can be shared as a single Markdown document placed in a DSH workspace. App documents start with YAML front matter:
+An application can be shared as a single Markdown document placed in a DSH workspace. GPP app documents start with YAML front matter:
 
 ```yaml
 ---
-viewworker-app: true
+gpp-app: true
 app-id: survey-app
 app-name: 调查问卷应用
 app-title: 调查问卷
-app-version: "1.2"
+app-version: "1.3"
+app-icon: "📋"
+app-color: "#2f6fed"
+app-summary: "10 题客户满意度问卷，支持跳过、补答和历史答卷"
+app-order: 10
 ---
 ```
 
 The document also embeds its runnable baseline HTML between `<!-- viewworker-runtime-html:start -->` and `<!-- viewworker-runtime-html:end -->`. Run-specific data can be marked inside that HTML with `/*__VIEWWORKER_DATA_START__:key*/default/*__VIEWWORKER_DATA_END__:key*/` blocks.
 
-ViewWorker registers the model-facing `viewworker-apps` skill at runtime. When the user says “启动xxx应用”, “执行应用 xxx”, “运行xxx应用”, or “打开xxx应用”, the skill guides the agent to locate the matching document in the current workspace, read its requirements and runtime data, and start the interface. When the document has an embedded baseline, the agent uses `viewworker_render_app` with the document path and a small `replacements` object. This is the fast path: the HTML is read from the file by the Host rather than regenerated by the model. Documents without an embedded baseline fall back to `viewworker_render`. A document's saved view IDs are local references and are not portable between sessions; a shared document is executed in the receiving environment and produces its own view. The complete workflow, metadata rules, fast-start markers, and optional data sharing are documented in [apps/README.md](apps/README.md).
+The plugin registers the model-facing `gpp-apps` skill at runtime. When the user says “启动GPP”, “打开GPP”, “进入GPP”, “回到GPP主屏”, “启动xxx应用”, “执行应用 xxx”, “运行xxx应用”, or “打开xxx应用”, the skill guides the agent to start GPP or launch the matching app. The agent can call `gpp_start` for the home screen, `gpp_list_apps` to inspect the app list, and `gpp_open_app` with the app id/name and a small `replacements` object. The HTML is read from the file by the Host rather than regenerated by the model. Document-level app data and the executable task-list semantics remain in the app document. A document's saved view IDs are local references and are not portable between sessions; a shared document is executed in the receiving environment and produces its own view. The complete workflow, metadata rules, fast-start markers, and optional data sharing are documented in [apps/README.md](apps/README.md).
 
 ## Generated interface contract
 
 The generated page is loaded into an iframe with `sandbox="allow-scripts allow-forms"`. It cannot read the DSH page, its storage, or its authenticated API responses. Browser storage (`localStorage`, `sessionStorage`, cookies), `alert`/`confirm`/`prompt`, popups, downloads, and top-level navigation are unavailable. The page is self-contained: relative asset URLs resolve against the DSH page rather than the generated document, so external assets should use absolute or data URLs.
 
-The injected bridge provides `window.viewworker.emit(name, data)` for application-level events. Those events reach the agent as `type: "custom"` with the given name and a bounded JSON value. Automated events use these types: `click`, `input`, `change`, `focus`, `submit`, `scroll`, `gesture`, and `custom`. Password field values are redacted. Input values are clipped, input events are debounced by field, and scroll events are throttled. A pending input is flushed before a click, change, focus, submit, page hide, or custom event so the recorded event order stays readable. Call `emit` only in response to user action or a deliberate one-off notice; emitting on every load or update can make an automatic wake trigger a render that emits again in a loop. Because focus and scroll are captured too, autofocusing a field or scrolling the page can itself wake the agent.
+The injected bridge provides `window.viewworker.emit(name, data)` for application-level events. `window.gpp` is an alias for the same bridge, and new GPP pages should use it; the ViewWorker name stays available for existing generated pages. Those events reach the agent as `type: "custom"` with the given name and a bounded JSON value. Automated events use these types: `click`, `input`, `change`, `focus`, `submit`, `scroll`, `gesture`, and `custom`. Password field values are redacted. Input values are clipped, input events are debounced by field, and scroll events are throttled. A pending input is flushed before a click, change, focus, submit, page hide, or custom event so the recorded event order stays readable. Call `emit` only in response to user action or a deliberate one-off notice; emitting on every load or update can make an automatic wake trigger a render that emits again in a loop. Because focus and scroll are captured too, autofocusing a field or scrolling the page can itself wake the agent.
 
 The bridge also provides `window.viewworker.onCommand(handler)` so a page can accept structured commands sent by `viewworker_command`. The handler runs synchronously in the sandboxed page and receives the command object. Its return value becomes `data.result` in the `viewworker-command-result` event; a thrown error becomes `ok:false` with the error message in `data.error`. Registering a handler again replaces the previous one. The bridge ignores repeated deliveries of the same command id for the lifetime of the page. Commands addressed to another view or older than the freshness window are ignored. A page that needs chat-driven actions should validate the command, reuse its normal state transitions and validation, and return a small JSON-serializable summary. The handler must not send app-level events on page load.
 

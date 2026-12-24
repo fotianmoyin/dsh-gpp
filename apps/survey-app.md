@@ -1,9 +1,13 @@
 ---
-viewworker-app: true
+gpp-app: true
 app-id: survey-app
 app-name: 调查问卷应用
 app-title: 调查问卷
 app-version: "1.3"
+app-icon: "📋"
+app-color: "#2f6fed"
+app-summary: "10 题客户满意度问卷，支持跳过、补答和历史答卷"
+app-order: 10
 ---
 
 # 调查问卷应用
@@ -18,11 +22,11 @@ app-version: "1.3"
 
 ## 0. 快速启动
 
-- 启动或执行本应用时，使用 `viewworker_render_app` 读取本文档末尾内嵌的可运行基线 HTML；不要重新生成或手工复制整份 HTML 到工具参数中。
+- 启动或执行本应用时，使用 `gpp_open_app`（app 传应用名、标题、ID 或文件名）读取本文档末尾内嵌的可运行基线 HTML；底层的 `viewworker_render_app` 仍可使用。不要重新生成或手工复制整份 HTML 到工具参数中。
 - 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/viewworker/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。
-- 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `viewworker_render_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
+- 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `gpp_open_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
 - 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。
-- 用户可以在聊天中要求操作界面。Agent 用 `viewworker_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.viewworker.onCommand` 处理，并以 `viewworker-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
+- 用户可以在聊天中要求操作界面。Agent 用 `viewworker_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.viewworker.onCommand`（`window.gpp` 是其别名）处理，并以 `viewworker-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
 
 ## 1. 应用目标
 

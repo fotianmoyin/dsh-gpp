@@ -1,9 +1,13 @@
 ---
-viewworker-app: true
+gpp-app: true
 app-id: <slug>
 app-name: <应用名称>
 app-title: <界面标题>
 app-version: "1.0"
+app-icon: "<emoji或短字形>"
+app-color: "#2f6fed"
+app-summary: "<一句话说明这份可执行任务清单>"
+app-order: 100
 ---
 
 # <应用名称>

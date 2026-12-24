@@ -1,9 +1,13 @@
 ---
-viewworker-app: true
+gpp-app: true
 app-id: drawing-app
 app-name: 绘图应用
 app-title: 绘图界面
 app-version: "1.1"
+app-icon: "🎨"
+app-color: "#e26d3c"
+app-summary: "自由绘制、圆形与圈选删除的视觉画布"
+app-order: 20
 ---
 
 # 绘图应用
@@ -17,8 +21,8 @@ app-version: "1.1"
 
 ## 0. 快速启动
 
-- 启动或执行本应用时，使用 `viewworker_render_app` 读取本文档末尾内嵌的可运行基线 HTML；不要重新绘制或手工复制整份 HTML 到工具参数中。
-- 本应用启动时没有需要注入的运行数据，调用 `viewworker_render_app` 时不需要 `replacements`。
+- 启动或执行本应用时，使用 `gpp_open_app`（app 传应用名、标题、ID 或文件名）读取本文档末尾内嵌的可运行基线 HTML；底层的 `viewworker_render_app` 仍可使用。不要重新绘制或手工复制整份 HTML 到工具参数中。
+- 本应用启动时没有需要注入的运行数据，调用 `gpp_open_app` 时不需要 `replacements`。
 - 用户的绘制、圆形、清空和圈选操作仍按第 4 节处理；如果根据交互更新了画面，应使用 `viewworker_render` 修改界面，并在用户要求保存时同步更新本文档末尾的可运行基线。
 
 ## 1. 应用目标
