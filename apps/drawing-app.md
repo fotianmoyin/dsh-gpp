@@ -3,16 +3,16 @@ gpp-app: true
 app-id: drawing-app
 app-name: "AI 画板"
 app-title: "AI 画板"
-app-version: "2.7"
+app-version: "3.0"
 app-icon: "🎨"
 app-color: "#e26d3c"
-app-summary: "AI 负责绘制画面，用户用标记笔圈出需要修改的区域"
+app-summary: "AI 负责绘制画面，支持保存图片和画作首页"
 app-order: 20
 ---
 # AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：2.7
+> 文档版本：3.0
 > 保存时间：2026-12-24
 > 更新时间：2026-12-24
 > 界面标题：AI 画板
@@ -21,39 +21,50 @@ app-order: 20
 ## 0. 快速启动
 
 - 使用 `gpp_open_app` 打开本应用（app 传 `AI 画板` 或 `drawing-app`），读取末尾内嵌的可运行基线。不要重新生成或手写整份 HTML。
-- 如果 `$DSH_HOME/gpp/app-data/drawing-app/artwork.json` 存在且包含合法的 `artwork` 数组，读取它，并作为 `replacements: { "artwork": [...] }` 传入 `gpp_open_app`。文件不存在或无效时省略 `replacements`，页面使用内嵌的默认 AI 画作。
+- 打开后默认进入画板首页：顶部“我的画作”和“新建画作”，中间“当前画布”预览，下面“已保存的画作”画廊。点击“继续绘制”进入画布，点击“新建画作”创建空白画布，点击画布上的“保存图片”保存当前画作。
+- 读取 `$DSH_HOME/gpp/app-data/drawing-app/artwork.json` 的 `artwork` 作为当前画布；读取 `works/*.json` 中所有已保存作品作为 `works`。调用 `gpp_open_app` 时传入：
+  - `artwork`：当前画布形状数组；
+  - `works`：已保存作品数组，每项含 `workId`、`title`、`createdAt`、`artwork`；
+  - `flash`：可选的保存结果提示，如 `{ "kind": "success", "text": "图片已保存" }`。
+  文件不存在时省略对应数据，页面使用默认画作和空画廊。
 - 用户主要通过画布上的“标记笔”圈出需要调整的区域。标记只用于指示 AI，不是最终画作；页面会自动上报 GPP `gesture` 事件并额外发送 `board-annotate` 摘要事件。
 - 画布支持鼠标滚轮缩放、双指捏合缩放和拖动平移。只有同时带 `board-annotate` 的 gesture 才是修改标记；`board-view` 或没有 `board-annotate` 的 gesture 只是视图导航，不要因此重绘画作。
-- AI 以 `gpp_command` 原地更新画作（`replace-artwork`、`add-shapes`、`remove-shapes`、`clear-artwork`、`clear-annotations`、`set-status`），不要为了普通标记重绘整页或重新生成 HTML。页面会原地刷新图形并保留用户当前视图。
-- AI 每次改变 `artwork` 后，把当前完整的 `artwork` 数组写入 `artwork.json`，使切换视图或重新打开后仍能保留画作。
+- AI 以 `gpp_command` 原地更新画作（`replace-artwork`、`add-shapes`、`remove-shapes`、`clear-artwork`、`clear-annotations`、`set-status`、`save-image`、`new-canvas`、`show-home`），不要为了普通标记重绘整页或重新生成 HTML。页面会原地刷新图形并保留用户当前视图。
+- AI 每次改变 `artwork` 后，把当前完整的 `artwork` 数组写入 `artwork.json`，使切换视图或重新打开后仍能保留画作。用户点击“新建画作”后，页面发送 `artwork-new`，agent 应把当前 `artwork.json` 的 `artwork` 写为空数组。
+- 用户点击“保存图片”或 agent 发送 `save-image` 命令时，页面会生成作品数据并发送 `artwork-save-chunk` / `artwork-save-complete` 事件。agent 必须按第 4.7 节收集事件、写入作品 JSON 和 SVG 图片，再用同一个 `view_id` 重新打开首页，传入更新后的 `works`。不要在收到保存事件后只回复“已保存”而忽略文件写入。
 - 用户明确要求“保存为新基线”时，才把新画作同步回本文档的默认 `DEFAULT_ARTWORK` 和版本记录。
 
 ## 1. 应用目标
 
-- 提供一个由 AI 主笔的画板：AI 在画布上绘制和修改图形，用户像看 AI 画画一样观察画面变化。
+- 提供一个由 AI 主笔的画板：AI 在画布上绘制和修改图形，用户像看 AI 画画一样观察画面变化；画板首页展示当前画布、已保存画作和新建入口，画布支持把作品保存为图片。
 - 用户通常只使用标记笔画圈或指示区域来说明“这里要改”，也可以直接用对话告诉 AI 想画什么、改什么。
 - 画面必须能通过 GPP 被 agent 读取和更新：用户标记产生可追踪的 gesture/摘要事件，AI 的绘制动作通过结构化命令落地。
 - 页面必须是自包含 HTML，通过 `gpp_open_app` 展示，并遵守 GPP 的沙箱、事件上报和自动唤醒约定。
 
 ## 2. 初始画面（默认 AI 画作）
 
+- 默认打开画板首页。首页显示当前画布预览、`新建画作` 按钮和已保存画作画廊；点击 `继续绘制` 后进入画布。
 - 逻辑画布：`900 × 1200` 竖幅；画布元素铺满页面中除顶部控制条和底部操作行以外的可用区域。画布使用 `preserveAspectRatio="xMidYMid slice"`，当可用区域比例与画布不同时自动裁切边缘，不拉伸画作。
 - 默认画作是由 AI 生成的竖幅风景画：大面积渐变天空、太阳与光晕、云、飞鸟、远山、近山、前后草地、树、带烟囱的小房子以及阴影；天空顶部有一行红色标语“中国，我爱你”。
 - 画作的层次顺序为：天空 → 太阳和云 → 飞鸟 → 标语 → 远山和近山 → 草地 → 树和房子及其阴影。
 - 默认画作使用以下形状 ID，便于 agent 增删或替换：
   `sky`、`sun-halo`、`sun`、`cloud-a`、`cloud-b`、`birds`、`slogan`、`mountains-far`、`mountains-near`、`hills-mid`、`hills-front`、`tree-shadow`、`tree-trunk`、`tree-crown-back`、`tree-crown-left`、`tree-crown-right`、`house-shadow`、`house-chimney`、`house-body`、`house-roof`、`house-door`、`house-window`。
-- 页面初始状态为 `AI 画作已就绪`；如果载入了保存的画作，状态为 `已载入保存的画作`；如果保存的是空数组，状态为 `画布为空，等待 AI 绘制`。
+- 画布初始状态为 `AI 画作已就绪`；如果载入了当前画作，状态为 `已载入保存的画作`；如果当前画布是空数组，状态为 `画布为空，等待 AI 绘制`。
 - 页面加载时不得主动发送任何交互事件，也不得自动唤醒 agent。
 
 ## 3. 界面结构
 
 - 使用全高、全宽画室式页面，页面内容使用视口的全部可用区域，不再限制在 `1040px` 卡片内；支持浅色/暗色页面配色。
+- 画板首页：
+  - 顶部标题“我的画作”、说明和 `新建画作` 按钮；首页背景使用深色工作区。
+  - “当前画布”卡片显示当前画布缩略图、形状数量、`继续绘制` 按钮。
+  - “已保存的画作”画廊显示作品缩略图、标题和保存时间；没有作品时显示空状态。
+  - 顶部可显示保存成功或失败的提示（`flash`）。
 - 画布位于 GPP 设备边框内部，画板自身不再添加第二层外框：深色工作区没有圆角、边框、内边距或投影，画布白纸也没有单独的描边、圆角或投影；白色画布直接铺满上下控制条之间的区域。AI 画作和用户标记都显示在浅色画布内。
-- 顶部不再显示应用名、大标题或说明文字；应用标题由 GPP 标题栏提供，操作提示集中在画布下方的标记工具行。
-- 画作信息栏（台面上方、画布上方）：
-  - 显示 AI 画作状态点、当前形状数量，状态提醒紧跟在形状数量之后。
+- 画布顶部保留一行画作信息：AI 画作状态点、形状数量、状态提醒、缩放比例按钮，以及 `首页` 和 `保存图片` 按钮。
   - 状态提醒使用 `role="status"`、`aria-live="polite"`；初始文本 `AI 画作已就绪`，文本过长时截断，避免画板布局跳动。
   - 状态之后显示缩放比例按钮（如 `100%`），点击可重置缩放和位置。
+- 画布上方不再显示应用名、大标题或说明文字；应用标题由 GPP 标题栏提供，操作提示集中在画布下方的标记工具行。
 - 画板区：
   - 主画布是 `#boardSvg`，使用 `viewBox="0 0 900 1200"` 和 `preserveAspectRatio="xMidYMid slice"`；图形层和标记层分离。
   - 画布外框通过 `flex` 占据台面剩余高度；画布宽高铺满外框，页面不使用固定比例空出大面积空白。
@@ -117,9 +128,12 @@ app-order: 20
 | `clear-artwork` | `clearAnnotations`: 可选，默认 `true` | 清空全部 AI 形状，画布变为空白。 |
 | `clear-annotations` | — | 只清除用户标记。 |
 | `set-status` | `text`: 状态文本 | 更新状态标签，用于反馈“AI 正在绘制…”或“画作已更新”。 |
+| `save-image` | — | 触发当前画布保存；页面发送 `artwork-save-chunk` / `artwork-save-complete`，由 agent 写入图片和作品。 |
+| `new-canvas` | — | 清空当前画布并进入空白画布，发送 `artwork-new`。 |
+| `show-home` | — | 回到画板首页，保留当前画布。 |
 
 - 命令失败时返回 `ok:false`，页面状态和画作保持不变；agent 根据 `data.error` 修正后重试。
-- 成功的命令返回 `message` 和 `state`，`state` 包含 `artworkCount`、`annotationCount`、`status`。
+- 成功的命令返回 `message` 和 `state`，`state` 包含 `screen`、`artworkCount`、`annotationCount`、`worksCount`、`saving`、`status`。
 - 命令只允许操作 AI 画作与标记，不允许脚本或外部资源。
 
 ### 4.5 形状数据约定
@@ -158,11 +172,47 @@ app-order: 20
 - 结合用户文字，判断要修改的区域。执行“删除圈选范围”这类请求时，以圈选路径闭合出的区域为范围；保留区域外图形，不要凭空猜测范围。
 - 用 `gpp_command` 更新画作。可以一次 `replace-artwork` 修改整幅画，也可以用多条 `add-shapes`/`remove-shapes` 让 AI 逐步绘制并让用户看到变化。
 - 用户标记是操作指令的范围提示，不是最终画面；AI 修改后应清理标记。需要逐步绘制时，可在最后一条指令设置 `clearAnnotations: true`。
-- 修改完成后，把当前完整的 `artwork` 写入应用数据文件，并可通过 `set-status` 显示结果。
+- 修改完成后，把当前完整的 `artwork` 写入应用数据文件，并可通过 `set-status` 显示结果。保存图片、新建画布和返回首页等操作由首页/画布按钮或对应命令触发，不要因为普通 `click`、`scroll` 或 `board-view` 事件重绘。
 - 调用 `gpp_events` 查看 `gpp-command-result`，只有在 `data.ok` 为 true 或收到成功回执后才向用户说明画作已更新。
+- 收到 `artwork-new` 时，说明用户已新建空白画布：把 `artwork.json` 的 `artwork` 写为空数组即可，不要重新渲染正在显示的画布，保留 AI 刚收到的后续绘制指令。
+- 收到 `artwork-save-chunk` / `artwork-save-complete` 时，按 4.7 节保存图片和作品文件，然后用同一个 `view_id` 重新打开画板首页；不要把保存图片事件当成修改画作的命令。
 - 普通标记事件不得触发整页重绘；只有确实需要修改页面结构时才使用 `gpp_render`。
 
-### 4.7 运行数据与持久化
+### 4.7 保存图片与画板首页
+
+#### 4.7.1 首页与新建画布
+
+- 页面默认显示画板首页，包含当前画布、`新建画作` 按钮和已保存画作画廊。
+- `新建画作`：
+  - 当前画布为空时，直接进入空白画布。
+  - 当前画布非空时，页面先显示确认对话框；用户确认后清空当前画布并进入空白画布。
+  - 页面发送 `artwork-new` 事件。agent 收到后把 `artwork.json` 的 `artwork` 写为空数组；已保存的作品不受影响。
+- `继续绘制` / 画布的 `首页` 按钮只在页面本地切换视图，不发送保存事件，也不应触发 agent 整页重绘。
+
+#### 4.7.2 保存图片
+
+- 用户点击画布顶部 `保存图片`，或在聊天中由 agent 发送 `save-image` 命令时，页面把当前 `artwork` 导出为完整 `900 × 1200` SVG 快照（只包含 AI 画作，不包含用户标记、缩放和平移）。
+- 页面生成以下保存数据：
+  - `workId`：本次保存的作品 ID；
+  - `title`：如 `画作 2026-12-24 14:30`；
+  - `createdAt`：ISO 时间；
+  - `artwork`：当前完整形状数组；
+  - `imageSvg`：带 XML 声明的完整 SVG 图片文本。
+- 页面把上述对象序列化为 JSON、做 UTF-8 Base64 后切片发送事件：
+  - 每个切片为 1700 个 Base64 字符；每条 `artwork-save-chunk` 事件包含最多 3 个切片：
+    `{ "saveId": "...", "title": "...", "createdAt": "...", "total": 切片总数, "start": 首个切片序号, "chunks": ["...", "...", "..."] }`。
+  - 所有分片发送完成后发送 `artwork-save-complete`：`{ "saveId", "title", "createdAt", "total" }`。
+  - 保存期间 `保存图片` 按钮禁用；页面显示 `正在保存图片…`。
+- agent 处理流程：
+  1. 用 `gpp_events` 读取同一 `saveId` 的全部 `artwork-save-chunk`，按 `start` 和 `chunks` 顺序拼接 Base64，再 UTF-8 解码并解析 JSON。
+  2. 校验 `artwork` 是合法形状数组、`imageSvg` 以 `<svg` 开头且包含 `viewBox`。
+  3. 写入 `works/<workId>.json`（见 4.8 节），并写入 `images/<workId>.svg` 图片文件。
+  4. 用当前画布形状写回 `artwork.json`。
+  5. 读取所有 `works/*.json` 和当前 `artwork.json`，用同一个 `view_id` 调用 `gpp_open_app`，传入更新后的 `artwork`、`works` 和 `flash`（例如 `{ "kind": "success", "text": "图片已保存" }`）。页面会回到画板首页，新作品出现在画廊中。
+- 每个保存请求是一个新的作品；不覆盖之前保存的作品。当前画布内容保持不变。
+- 保存图片的 SVG 是独立图片文件，可在文件系统中打开；画板首页通过作品 JSON 中的 `artwork` 形状绘制缩略图。
+
+### 4.8 运行数据与持久化
 
 - 画作数据目录：`$DSH_HOME/gpp/app-data/drawing-app/`。
 - 画作文件：`artwork.json`，格式为：
@@ -175,8 +225,23 @@ app-order: 20
 }
 ```
 
-- 打开应用时，agent 读取该文件的 `artwork` 并作为 `replacements` 传入；文件不存在时使用默认 AI 画作。
-- AI 每次修改画作后，把当前完整的 `artwork` 数组写回该文件；建议先写临时文件再重命名为 `artwork.json`，避免中断产生不完整 JSON。
+- 已保存作品文件：`works/<workId>.json`，格式为：
+
+```json
+{
+  "schemaVersion": 1,
+  "appId": "drawing-app",
+  "workId": "work-...",
+  "title": "画作 2026-12-24 14:30",
+  "createdAt": "2026-12-24T06:30:00.000Z",
+  "artwork": []
+}
+```
+
+- 已保存图片文件：`images/<workId>.svg`，即保存时导出的完整 `900 × 1200` SVG 图片。
+- 打开应用时，agent 读取 `artwork.json` 的 `artwork` 作为当前画布，读取 `works/*.json` 作为 `works`，并把它们作为 `replacements` 传入；文件不存在时使用默认 AI 画作和空画廊。
+- AI 每次修改画作后，把当前完整的 `artwork` 数组写回 `artwork.json`；用户新建画布时写入空数组。建议先写临时文件再重命名，避免中断产生不完整 JSON。
+- 用户保存图片时，agent 按 4.7.2 节写入新的 `works/<workId>.json` 和 `images/<workId>.svg`，并重新打开首页。
 - 标记是临时的用户指示，不写入画作文件，也不需要跨视图保留。
 - 若用户明确要求保存为新的默认画面，则同步更新本文档的默认画作和版本号。
 
@@ -185,6 +250,9 @@ app-order: 20
 - 页面通过 `window.gpp.emit(name, data)` 发送应用级事件：
   - `board-annotate`：`annotationId`、`points`（原始采样点数）、`path`（最多 80 个 `{x,y}` 画布坐标点，已换算到 `900 × 1200`）、`bounds`（`x`、`y`、`width`、`height`）、`annotationCount`、`canvas`（`width`、`height`）。
   - `board-view`：`scale`、`tx`、`ty`、`tool`、`reason`（`wheel`、`pinch`、`pan`、`drag`、`reset`）、`canvas`（`width`、`height`）。它只表示本地视图变化，不表示画作修改。
+  - `artwork-new`：用户新建空白画布；`{ artworkCount: 0, canvas: { width, height } }`。agent 把 `artwork.json` 当前画作写为空数组。
+  - `artwork-save-chunk`：保存图片的 Base64 分片，及 `saveId`、`title`、`createdAt`、`total`、`start`、`chunks`。
+  - `artwork-save-complete`：保存图片分片发送完成，`{ saveId, title, createdAt, total }`。
 - 以上事件在 GPP 中表现为 `custom` 类型；GPP 同时自动捕获画布上的 `gesture`、`click` 等事件。
 - 画布上的主指针拖拽必须产生 `gesture` 事件；手势数据包含完整采样路径、路径边界、目标显示尺寸、画布 intrinsic 尺寸、指针类型和持续时间。`gesture` 是完整交互记录；`board-annotate.path` 是同一笔在画布逻辑坐标中的采样，便于直接用于修改区域。
 - 只有同时伴随 `board-annotate` 的 gesture 才代表用户标记了待修改区域；平移、缩放和双指手势产生的 gesture 没有对应的 `board-annotate`，agent 应将其视为视图导航，不要修改画作。
@@ -193,7 +261,10 @@ app-order: 20
 
 ## 6. 验收标准
 
-- 打开后显示由 AI 绘制的初始竖幅风景画；白色画布铺满上下控制条之间的可用高度和宽度，画板内部没有额外边框或边距。
+- 打开后默认显示画板首页：当前画布预览、`新建画作` 按钮、`已保存的画作` 画廊和空状态；点击 `继续绘制` 进入当前画布。
+- 首页 `新建画作` 可创建空白画布；当前画布非空时先显示确认对话框。
+- 画布上的 `保存图片` 会发送保存分片，agent 保存 SVG 图片和作品 JSON 后，画板首页展示新作品缩略图。
+- 打开画布后显示由 AI 绘制的初始竖幅风景画；白色画布铺满上下控制条之间的可用高度和宽度，画板内部没有额外边框或边距。
 - 界面没有用户画圆、用户调色、粗细或清空 AI 画作的工具。
 - 用户可以在“标记”模式下用单指或鼠标左键绘制标记，在“移动”模式下拖动平移画布；鼠标滚轮和双指捏合可缩放，鼠标中键/右键拖动可平移。
 - 缩放时以指针或双指中点为锚点；缩放比例按钮可重置到 `100%` 和初始位置。
@@ -201,22 +272,25 @@ app-order: 20
 - 用户完成标记后，GPP 能读取到 gesture 路径和 `board-annotate` 摘要（含画布坐标 `path`）；页面不会主动重绘。
 - AI 可以通过 `gpp_command` 的 `replace-artwork`、`add-shapes`、`remove-shapes` 修改画作，页面原地更新；新形状有淡入反馈；成功后返回状态。
 - 页面在浅色和暗色页面环境中都可读，标记在彩色画作上清晰可见。
-- 画作可通过 `artwork.json` 在切换视图或重新打开后保留。
+- 画作可通过 `artwork.json` 在切换视图或重新打开后保留；已保存作品可通过 `works/*.json` 和 `images/*.svg` 保留。
 - 页面加载时没有自动事件。
 
 ## 7. 实现参考
 
 - 基线视图：无固定视图 ID；由 `gpp_open_app` 首次打开时创建。
 - 画布：`#boardSvg` 的 viewBox 为 `0 0 900 1200`，使用 `preserveAspectRatio="xMidYMid slice"`；AI 图形层为 `#artworkLayer`，标记层为 `#annotationLayer`，二者包在 `#worldLayer` 中；透明命中层为 `#hitArea`。
-- 页面高度：`body` 为 `height: 100%`、隐藏横向滚动；`.workspace` 使用纵向 `flex`，`#boardSvg` 外框 `flex: 1` 铺满剩余空间。
-- 视图：`state.view` 保存 `scale`、`tx`、`ty`，`applyView()` 将 `translate(tx ty) scale(scale)` 应用到 `#worldLayer`；缩放比例按钮 `#viewBadge` 显示百分比并重置视图。
+- 页面高度：`body` 为 `height: 100%`、隐藏横向滚动；`.workspace` 使用纵向 `flex`，首页 `#homeView` 和画布 `#canvasView` 是同级视图，`#boardSvg` 外框在最外层 `flex` 中铺满画布视图剩余空间。
+- 首页：`#homeView` 显示当前画布 `#currentPreview`、已保存画廊 `#worksGrid`；`state.works` 来自 `works` replacement，`state.flash` 来自 `flash` replacement。
+- 视图：`state.view` 保存画布缩放 `scale`、`tx`、`ty`，`applyView()` 将 `translate(tx ty) scale(scale)` 应用到 `#worldLayer`；缩放比例按钮 `#viewBadge` 显示百分比并重置视图。`state.screen` 区分首页和画布，另有 `state.saving`。
+- 图片导出：`buildArtworkSvgElement()` 把当前形状转成完整 SVG（含渐变、白色画布和所有 AI 形状）；`saveWorkImage()` 生成 JSON、Base64 分片并发送保存事件。
 - 工具：`state.tool` 为 `mark` 或 `move`；按钮 `#markTool` / `#moveTool` 切换。多指触摸使用 `touches`、`pinchState` 和 `panState` 分流，鼠标中键/右键拖动始终平移。
 - 默认画作和内置渐变位于末尾可运行基线中。默认画作的形状 ID 见第 2 节。
-- 应用数据默认路径：`$DSH_HOME/gpp/app-data/drawing-app/artwork.json`。
+- 应用数据默认路径：`$DSH_HOME/gpp/app-data/drawing-app/`，含 `artwork.json`、`works/<workId>.json` 和 `images/<workId>.svg`。
 - 页面不依赖 localStorage、sessionStorage、Cookie 或网络请求；全部图形由页内 JavaScript 生成。
 
 ## 8. 版本记录
 
+- `2026-12-24` v3.0：新增画板首页、当前画布预览、已保存画作画廊和新建空白画布；新增保存图片为 SVG 文件与作品 JSON，并通过分片事件交给 agent 保存。
 - `2026-12-24` v2.7：默认画作天空顶部新增红色标语“中国，我爱你”，形状 ID 为 `slogan`。
 - `2026-12-24` v2.6：移除画板上方的说明文字，画板从 GPP 标题栏下方直接开始，操作提示保留在底部标记工具行。
 - `2026-12-24` v2.5：移除画板内部的工作区边框、圆角、内边距、投影，以及白色画布的独立描边和投影；画布铺满 GPP 设备边框内的可用区域，只保留上下控制条。
@@ -300,6 +374,7 @@ app-order: 20
     font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   }
   button { font: inherit; }
+  [hidden] { display: none !important; }
   .workspace {
     flex: 1 1 auto;
     display: flex;
@@ -309,6 +384,174 @@ app-order: 20
     max-width: none;
     margin: 0 auto;
   }
+  .home-view {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 18px 22px;
+    background:
+      radial-gradient(circle at 0% 0%, rgba(255, 155, 106, 0.14), transparent 24rem),
+      var(--desk);
+    color: var(--desk-ink);
+  }
+  .home-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .home-title { margin: 0; font-size: 24px; line-height: 1.2; color: var(--desk-ink); }
+  .home-subtitle { margin: 6px 0 0; max-width: 34ch; color: var(--desk-muted); font-size: 12px; }
+  .home-new {
+    flex: none;
+    padding: 10px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .home-new:hover { filter: brightness(1.06); }
+  .home-new:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .home-flash {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border: 1px solid rgba(84, 212, 156, 0.32);
+    border-radius: 12px;
+    background: rgba(84, 212, 156, 0.14);
+    color: #c9f7df;
+    font-size: 12px;
+  }
+  .home-flash.error {
+    border-color: rgba(255, 120, 120, 0.34);
+    background: rgba(255, 120, 120, 0.14);
+    color: #ffd4d4;
+  }
+  .home-section { margin-top: 22px; }
+  .home-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .home-section-title { margin: 0; font-size: 15px; color: var(--desk-ink); }
+  .home-section-meta { color: var(--desk-muted); font-size: 11px; }
+  .current-card {
+    display: grid;
+    grid-template-columns: minmax(92px, 132px) minmax(0, 1fr);
+    gap: 14px;
+    align-items: end;
+    padding: 12px;
+    border: 1px solid var(--desk-line);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .art-preview {
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    background: #fffdf8;
+  }
+  .art-preview svg { display: block; width: 100%; height: 100%; }
+  .current-preview { width: 100%; aspect-ratio: 3 / 4; }
+  .current-copy { min-width: 0; }
+  .current-copy p { margin: 0 0 12px; color: var(--desk-muted); font-size: 12px; }
+  .home-secondary {
+    padding: 8px 14px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+    color: var(--desk-ink);
+    cursor: pointer;
+  }
+  .home-secondary:hover { border-color: var(--desk-accent); color: #fff; }
+  .home-secondary:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  .works-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    gap: 12px;
+  }
+  .work-card {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--desk-line);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .work-preview { aspect-ratio: 3 / 4; }
+  .work-title {
+    margin: 8px 0 0;
+    overflow: hidden;
+    color: var(--desk-ink);
+    font-size: 12px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .work-date { margin: 2px 0 0; color: var(--desk-muted); font-size: 11px; }
+  .home-empty {
+    margin: 0;
+    padding: 18px;
+    border: 1px dashed var(--desk-line);
+    border-radius: 14px;
+    color: var(--desk-muted);
+    font-size: 12px;
+    text-align: center;
+  }
+  .canvas-view {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .canvas-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .canvas-action {
+    padding: 6px 12px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+    color: var(--desk-ink);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .canvas-action:hover { border-color: var(--desk-accent); }
+  .canvas-action:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  .canvas-action.primary { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
+  .canvas-action:disabled { opacity: 0.55; cursor: default; }
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(5, 8, 12, 0.62);
+  }
+  .modal-card {
+    width: min(100%, 360px);
+    padding: 20px;
+    border-radius: 20px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+  .modal-card h2 { margin: 0 0 8px; font-size: 18px; }
+  .modal-card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .modal-button {
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel-soft);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .modal-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .modal-button.danger { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
   .status {
     flex: 0 1 auto;
     min-width: 0;
@@ -357,7 +600,7 @@ app-order: 20
     flex: none;
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
     padding: 8px 14px 10px;
@@ -481,6 +724,9 @@ app-order: 20
     to { opacity: 1; filter: blur(0); }
   }
   @media (max-width: 620px) {
+    .home-view { padding: 14px 12px 18px; }
+    .current-card { grid-template-columns: 96px minmax(0, 1fr); }
+    .works-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
     .studio-bar { padding: 8px 10px; }
     .mark-row { padding: 8px 10px 10px; }
     .status { max-width: 200px; }
@@ -489,6 +735,39 @@ app-order: 20
 </head>
 <body>
 <main class="workspace">
+  <section id="homeView" class="home-view" aria-labelledby="homeTitle">
+    <header class="home-head">
+      <div>
+        <h2 id="homeTitle" class="home-title">我的画作</h2>
+        <p class="home-subtitle">AI 负责绘制；保存图片后，画作会出现在这里。</p>
+      </div>
+      <button id="newCanvasButton" class="home-new" type="button">＋ 新建画作</button>
+    </header>
+    <p id="flashMessage" class="home-flash" role="status" hidden></p>
+    <section class="home-section" aria-labelledby="currentSectionTitle">
+      <div class="home-section-head">
+        <h3 id="currentSectionTitle" class="home-section-title">当前画布</h3>
+        <span id="currentMeta" class="home-section-meta"></span>
+      </div>
+      <div class="current-card">
+        <div id="currentPreview" class="art-preview current-preview" role="img" aria-label="当前画布预览"></div>
+        <div class="current-copy">
+          <p>继续当前画布，或新建一幅空白画布交给 AI 绘制。</p>
+          <button id="continueButton" class="home-secondary" type="button">继续绘制</button>
+        </div>
+      </div>
+    </section>
+    <section class="home-section" aria-labelledby="worksSectionTitle">
+      <div class="home-section-head">
+        <h3 id="worksSectionTitle" class="home-section-title">已保存的画作</h3>
+        <span id="worksCount" class="home-section-meta"></span>
+      </div>
+      <div id="worksGrid" class="works-grid"></div>
+      <p id="worksEmpty" class="home-empty" hidden>还没有保存的画作。打开画布并点击“保存图片”后，它会出现在这里。</p>
+    </section>
+  </section>
+
+  <section id="canvasView" class="canvas-view" hidden>
   <section class="studio" aria-label="AI 画布">
     <div class="studio-bar">
       <div class="art-meta">
@@ -497,6 +776,10 @@ app-order: 20
         <span id="shapeCount" class="count"></span>
         <span id="status" class="status" role="status" aria-live="polite">AI 画作已就绪</span>
         <button id="viewBadge" class="view-badge" type="button" title="点击重置缩放和位置" aria-label="当前缩放 100%，点击重置视图">100%</button>
+      </div>
+      <div class="canvas-actions">
+        <button id="homeButton" class="canvas-action" type="button">首页</button>
+        <button id="saveImageButton" class="canvas-action primary" type="button">保存图片</button>
       </div>
     </div>
 
@@ -529,11 +812,24 @@ app-order: 20
       <button id="clearMarks" class="clear-button" type="button">清除标记</button>
     </div>
   </section>
+  </section>
 </main>
+<div id="newCanvasModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="newCanvasTitle" hidden>
+  <div class="modal-card">
+    <h2 id="newCanvasTitle">新建空白画布？</h2>
+    <p>当前画布上的画作不会进入“已保存的画作”；如果需要保留，请先点击“保存图片”。</p>
+    <div class="modal-actions">
+      <button id="newCanvasCancel" class="modal-button" type="button">留在当前画布</button>
+      <button id="newCanvasConfirm" class="modal-button danger" type="button">新建空白画布</button>
+    </div>
+  </div>
+</div>
 <script>
   (function () {
     // APP_DATA_START
     var INJECTED_ARTWORK = /*__GPP_DATA_START__:artwork*/null/*__GPP_DATA_END__:artwork*/;
+    var INJECTED_WORKS = /*__GPP_DATA_START__:works*/[]/*__GPP_DATA_END__:works*/;
+    var INJECTED_FLASH = /*__GPP_DATA_START__:flash*/null/*__GPP_DATA_END__:flash*/;
     // APP_DATA_END
 
     var SVG_NS = 'http://www.w3.org/2000/svg';
@@ -579,17 +875,36 @@ app-order: 20
     var moveToolButton = document.getElementById('moveTool');
     var toolHint = document.getElementById('toolHint');
     var clearMarksButton = document.getElementById('clearMarks');
+    var homeView = document.getElementById('homeView');
+    var canvasView = document.getElementById('canvasView');
+    var currentPreview = document.getElementById('currentPreview');
+    var currentMeta = document.getElementById('currentMeta');
+    var worksGrid = document.getElementById('worksGrid');
+    var worksCount = document.getElementById('worksCount');
+    var worksEmpty = document.getElementById('worksEmpty');
+    var flashMessage = document.getElementById('flashMessage');
+    var newCanvasButton = document.getElementById('newCanvasButton');
+    var continueButton = document.getElementById('continueButton');
+    var homeButton = document.getElementById('homeButton');
+    var saveImageButton = document.getElementById('saveImageButton');
+    var newCanvasModal = document.getElementById('newCanvasModal');
+    var newCanvasCancel = document.getElementById('newCanvasCancel');
+    var newCanvasConfirm = document.getElementById('newCanvasConfirm');
 
     var MIN_SCALE = 0.25;
     var MAX_SCALE = 5;
     var state = {
       artwork: [],
+      works: [],
       annotations: [],
       status: 'AI 画作已就绪',
+      flash: null,
       drawing: null,
       markSerial: 0,
       shapeSerial: 0,
       tool: 'mark',
+      screen: 'home',
+      saving: false,
       view: { scale: 1, tx: 0, ty: 0 }
     };
     var touches = new Map();
@@ -793,6 +1108,241 @@ app-order: 20
       if (shape.opacity !== undefined) element.setAttribute('opacity', String(shape.opacity));
       if (shape.transform !== undefined) element.setAttribute('transform', shape.transform);
       return element;
+    }
+
+    function formatWorkDate(value) {
+      if (!value) return '';
+      var date = new Date(value);
+      if (isNaN(date.getTime())) return String(value);
+      return date.toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function normalizeWorks(value) {
+      if (!Array.isArray(value)) return [];
+      var result = [];
+      value.forEach(function (raw, index) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+        var artwork;
+        try {
+          artwork = normalizeShapes(raw.artwork, { strict: false, autoId: true });
+        } catch (error) {
+          return;
+        }
+        var workId = typeof raw.workId === 'string' && raw.workId.trim() !== ''
+          ? raw.workId.trim().slice(0, 80)
+          : 'work-' + (index + 1);
+        var title = typeof raw.title === 'string' && raw.title.trim() !== ''
+          ? raw.title.trim().slice(0, 120)
+          : '未命名画作';
+        var createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : '';
+        result.push({ workId: workId, title: title, createdAt: createdAt, artwork: artwork });
+      });
+      return result;
+    }
+
+    function buildArtworkSvgElement(shapes) {
+      var svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('xmlns', SVG_NS);
+      svg.setAttribute('viewBox', '0 0 ' + VIEW_W + ' ' + VIEW_H);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+      var defs = boardSvg.querySelector('defs');
+      if (defs) svg.appendChild(defs.cloneNode(true));
+      var background = document.createElementNS(SVG_NS, 'rect');
+      background.setAttribute('x', '0');
+      background.setAttribute('y', '0');
+      background.setAttribute('width', String(VIEW_W));
+      background.setAttribute('height', String(VIEW_H));
+      background.setAttribute('fill', '#fffdf8');
+      svg.appendChild(background);
+      var group = document.createElementNS(SVG_NS, 'g');
+      shapes.forEach(function (shape) {
+        group.appendChild(shapeElement(shape));
+      });
+      svg.appendChild(group);
+      return svg;
+    }
+
+    function renderArtworkPreview(container, shapes, label) {
+      container.textContent = '';
+      if (!shapes || shapes.length === 0) {
+        container.setAttribute('aria-label', label + '（空白）');
+        return;
+      }
+      var svg = buildArtworkSvgElement(shapes);
+      svg.setAttribute('aria-label', label);
+      container.appendChild(svg);
+    }
+
+    function renderHome() {
+      renderArtworkPreview(currentPreview, state.artwork, '当前画布预览');
+      currentMeta.textContent = state.artwork.length === 0
+        ? '空白画布'
+        : state.artwork.length + ' 个形状';
+
+      worksGrid.textContent = '';
+      state.works.forEach(function (work) {
+        var card = document.createElement('article');
+        card.className = 'work-card';
+        var preview = document.createElement('div');
+        preview.className = 'art-preview work-preview';
+        preview.setAttribute('role', 'img');
+        preview.setAttribute('aria-label', work.title + ' 的画作预览');
+        renderArtworkPreview(preview, work.artwork, work.title + ' 的画作预览');
+        card.appendChild(preview);
+
+        var title = document.createElement('p');
+        title.className = 'work-title';
+        title.textContent = work.title;
+        title.title = work.title;
+        card.appendChild(title);
+
+        var date = document.createElement('p');
+        date.className = 'work-date';
+        date.textContent = formatWorkDate(work.createdAt);
+        card.appendChild(date);
+        worksGrid.appendChild(card);
+      });
+      worksCount.textContent = state.works.length === 0 ? '' : state.works.length + ' 幅';
+      worksEmpty.hidden = state.works.length > 0;
+
+      if (state.flash && typeof state.flash === 'object' && typeof state.flash.text === 'string' && state.flash.text.trim() !== '') {
+        flashMessage.textContent = state.flash.text.trim().slice(0, 240);
+        flashMessage.className = 'home-flash' + (state.flash.kind === 'error' ? ' error' : '');
+        flashMessage.hidden = false;
+      } else {
+        flashMessage.hidden = true;
+      }
+    }
+
+    function showHome() {
+      if (state.drawing) cancelDrawing();
+      state.screen = 'home';
+      homeView.hidden = false;
+      canvasView.hidden = true;
+      renderHome();
+    }
+
+    function showCanvas() {
+      state.screen = 'canvas';
+      homeView.hidden = true;
+      canvasView.hidden = false;
+      renderArtwork(null);
+      updateMeta();
+      applyView();
+    }
+
+    function updateHomeAfterBoardChange() {
+      if (state.screen === 'home') renderHome();
+    }
+
+    function makeWorkTitle() {
+      var now = new Date();
+      function pad(value) { return String(value).padStart(2, '0'); }
+      return '画作 ' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) +
+        ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+    }
+
+    function makeWorkId() {
+      return 'work-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function utf8Base64(text) {
+      var bytes = new TextEncoder().encode(text);
+      var binary = '';
+      for (var index = 0; index < bytes.length; index += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(index, index + 0x8000));
+      }
+      return btoa(binary);
+    }
+
+    function emitArtworkNew() {
+      var bridge = window.gpp || window.viewworker;
+      if (!bridge || typeof bridge.emit !== 'function') return;
+      bridge.emit('artwork-new', { artworkCount: 0, canvas: { width: VIEW_W, height: VIEW_H } });
+    }
+
+    function startNewCanvas() {
+      if (state.drawing) cancelDrawing();
+      state.artwork = [];
+      state.annotations = [];
+      annotationLayer.textContent = '';
+      state.view.scale = 1;
+      state.view.tx = 0;
+      state.view.ty = 0;
+      applyView();
+      setStatus('画布为空，等待 AI 绘制');
+      renderArtwork(null);
+      updateMeta();
+      setTool('mark');
+      showCanvas();
+      emitArtworkNew();
+    }
+
+    function saveWorkImage() {
+      if (state.saving) return { message: '保存请求正在处理中', state: boardSummary() };
+      if (state.artwork.length === 0) {
+        setStatus('画布为空，暂无可保存的图片');
+        return { message: '画布为空，暂无可保存的图片', state: boardSummary() };
+      }
+      var bridge = window.gpp || window.viewworker;
+      if (!bridge || typeof bridge.emit !== 'function') {
+        setStatus('当前环境无法发送保存请求');
+        return { message: '当前环境无法发送保存请求', state: boardSummary() };
+      }
+      var workId = makeWorkId();
+      var title = makeWorkTitle();
+      var createdAt = new Date().toISOString();
+      var serializer = new XMLSerializer();
+      var imageSvg = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        serializer.serializeToString(buildArtworkSvgElement(state.artwork));
+      var payload = {
+        workId: workId,
+        title: title,
+        createdAt: createdAt,
+        artwork: state.artwork,
+        imageSvg: imageSvg
+      };
+      var encoded = utf8Base64(JSON.stringify(payload));
+      var chunkSize = 1700;
+      var chunksPerEvent = 3;
+      var total = Math.ceil(encoded.length / chunkSize);
+      state.saving = true;
+      saveImageButton.disabled = true;
+      setStatus('正在保存图片…');
+      for (var start = 0; start < total; start += chunksPerEvent) {
+        var chunks = [];
+        for (var offset = 0; offset < chunksPerEvent && start + offset < total; offset += 1) {
+          var chunkIndex = start + offset;
+          chunks.push(encoded.slice(chunkIndex * chunkSize, (chunkIndex + 1) * chunkSize));
+        }
+        bridge.emit('artwork-save-chunk', {
+          saveId: workId,
+          title: title,
+          createdAt: createdAt,
+          total: total,
+          start: start,
+          chunks: chunks
+        });
+      }
+      bridge.emit('artwork-save-complete', {
+        saveId: workId,
+        title: title,
+        createdAt: createdAt,
+        total: total
+      });
+      window.setTimeout(function () {
+        if (!state.saving) return;
+        state.saving = false;
+        saveImageButton.disabled = false;
+        setStatus('保存请求已发送，等待 AI 保存图片');
+      }, 8000);
+      return { message: '已发送保存图片请求', state: boardSummary(), saveId: workId, title: title };
     }
 
     function renderArtwork(animateIds) {
@@ -1311,10 +1861,51 @@ app-order: 20
       resetView();
     });
 
+    newCanvasButton.addEventListener('click', function () {
+      if (state.artwork.length === 0) {
+        startNewCanvas();
+        return;
+      }
+      newCanvasModal.hidden = false;
+      newCanvasConfirm.focus();
+    });
+
+    newCanvasCancel.addEventListener('click', function () {
+      newCanvasModal.hidden = true;
+      newCanvasButton.focus();
+    });
+
+    newCanvasConfirm.addEventListener('click', function () {
+      newCanvasModal.hidden = true;
+      startNewCanvas();
+    });
+
+    continueButton.addEventListener('click', function () {
+      showCanvas();
+    });
+
+    homeButton.addEventListener('click', function () {
+      showHome();
+    });
+
+    saveImageButton.addEventListener('click', function () {
+      saveWorkImage();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !newCanvasModal.hidden) {
+        newCanvasModal.hidden = true;
+        newCanvasButton.focus();
+      }
+    });
+
     function boardSummary() {
       return {
+        screen: state.screen,
         artworkCount: state.artwork.length,
         annotationCount: state.annotations.length,
+        worksCount: state.works.length,
+        saving: state.saving,
         status: state.status
       };
     }
@@ -1335,6 +1926,7 @@ app-order: 20
         renderArtwork(new Set(shapes.map(function (shape) { return shape.id; })));
         setStatus('AI 已更新画面');
         updateMeta();
+        updateHomeAfterBoardChange();
         return { message: '已替换画作，共 ' + shapes.length + ' 个形状', state: boardSummary() };
       }
 
@@ -1347,6 +1939,7 @@ app-order: 20
         renderArtwork(new Set(added.map(function (shape) { return shape.id; })));
         setStatus('AI 已添加画面元素');
         updateMeta();
+        updateHomeAfterBoardChange();
         return { message: '已添加 ' + added.length + ' 个形状', state: boardSummary() };
       }
 
@@ -1362,6 +1955,7 @@ app-order: 20
         renderArtwork(new Set());
         setStatus('AI 已移除画面元素');
         updateMeta();
+        updateHomeAfterBoardChange();
         return { message: '已移除 ' + removed + ' 个形状', state: boardSummary() };
       }
 
@@ -1371,6 +1965,7 @@ app-order: 20
         renderArtwork(new Set());
         setStatus('画布已清空');
         updateMeta();
+        updateHomeAfterBoardChange();
         return { message: '已清空 AI 画作', state: boardSummary() };
       }
 
@@ -1386,6 +1981,20 @@ app-order: 20
         }
         setStatus(command.text.trim());
         return { message: '已更新状态', state: boardSummary() };
+      }
+
+      if (type === 'save-image') {
+        return saveWorkImage();
+      }
+
+      if (type === 'new-canvas') {
+        startNewCanvas();
+        return { message: '已新建空白画布', state: boardSummary() };
+      }
+
+      if (type === 'show-home') {
+        showHome();
+        return { message: '已返回画板首页', state: boardSummary() };
       }
 
       throw new Error('不支持的命令类型：' + type);
@@ -1406,11 +2015,14 @@ app-order: 20
       }
     }
     state.artwork = initialArtwork;
+    state.works = normalizeWorks(INJECTED_WORKS);
+    state.flash = INJECTED_FLASH && typeof INJECTED_FLASH === 'object' ? INJECTED_FLASH : null;
     setStatus(initialStatus);
     renderArtwork(null);
     updateMeta();
     setTool('mark');
     applyView();
+    showHome();
 
     if (window.gpp && typeof window.gpp.onCommand === 'function') {
       window.gpp.onCommand(runAgentCommand);

@@ -157,7 +157,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'survey-app').icon, '📋')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
-  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.7')
+  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '3.0')
   assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.7')
 
   const home = await callTool('gpp_start', {})
@@ -278,6 +278,14 @@ app-order: 5
   assert.match(drawingHtml, /\.studio \{[^}]*padding: 0;/)
   assert.doesNotMatch(drawingHtml, /class="topbar"/)
   assert.doesNotMatch(drawingHtml, /id="canvasHint"/)
+  assert.match(drawingHtml, /id="homeView"/)
+  assert.match(drawingHtml, /id="newCanvasButton"/)
+  assert.match(drawingHtml, /id="worksGrid"/)
+  assert.match(drawingHtml, /id="saveImageButton"/)
+  assert.match(drawingHtml, /artwork-save-chunk/)
+  assert.match(drawingHtml, /artwork-save-complete/)
+  assert.match(drawingHtml, /artwork-new/)
+  assert.match(drawingHtml, /:works\*\/\[\]/)
   const shapeCountIndex = drawingHtml.indexOf('id="shapeCount"')
   const statusIndex = drawingHtml.indexOf('id="status"')
   const viewBadgeIndex = drawingHtml.indexOf('id="viewBadge"')
@@ -291,10 +299,18 @@ app-order: 5
   const drawingWithArtwork = await callTool('gpp_open_app', {
     app: 'drawing-app',
     view_id: drawing.viewId,
-    replacements: { artwork: [{ id: 'unit-square', type: 'rect', x: 10, y: 10, width: 80, height: 80, fill: '#ff0000' }] },
+    replacements: {
+      artwork: [{ id: 'unit-square', type: 'rect', x: 10, y: 10, width: 80, height: 80, fill: '#ff0000' }],
+      works: [{ workId: 'work-test', title: '测试作品', createdAt: '2026-12-24T06:30:00.000Z', artwork: [{ id: 'work-square', type: 'rect', x: 0, y: 0, width: 40, height: 40, fill: '#00ff00' }] }],
+      flash: { kind: 'success', text: '图片已保存' },
+    },
   })
   assert.equal(drawingWithArtwork.updated, true)
   assert.match(readView(drawing.viewId).html, /"id":"unit-square"/, 'drawing app injects saved artwork through the artwork replacement marker')
+  const drawingWithWorks = readView(drawing.viewId).html
+  assert.match(drawingWithWorks, /"workId":"work-test"/, 'drawing app injects saved works through the works marker')
+  assert.match(drawingWithWorks, /"title":"测试作品"/)
+  assert.match(drawingWithWorks, /"kind":"success"/)
   const legacyDocument = await callTool('viewworker_render_app', { path: 'custom-app.md', replacements: {} })
   assert.equal(legacyDocument.updated, false)
   const legacyView = readView(legacyDocument.viewId)
