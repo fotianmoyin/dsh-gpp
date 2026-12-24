@@ -157,7 +157,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'survey-app').icon, '📋')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
-  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.5')
+  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.6')
   assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.7')
 
   const home = await callTool('gpp_start', {})
@@ -274,6 +274,8 @@ app-order: 5
   assert.doesNotMatch(drawingHtml, /border: 2px solid var\(--canvas-edge\)/)
   assert.match(drawingHtml, /\.board-frame \{[^}]*border: 0;/)
   assert.match(drawingHtml, /\.studio \{[^}]*padding: 0;/)
+  assert.doesNotMatch(drawingHtml, /class="topbar"/)
+  assert.doesNotMatch(drawingHtml, /id="canvasHint"/)
   const shapeCountIndex = drawingHtml.indexOf('id="shapeCount"')
   const statusIndex = drawingHtml.indexOf('id="status"')
   const viewBadgeIndex = drawingHtml.indexOf('id="viewBadge"')
