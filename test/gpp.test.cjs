@@ -156,6 +156,8 @@ app-order: 5
   assert.ok(!appIds.includes('gpp'), 'GPP home is not listed as an application')
   assert.equal(list.apps.find(app => app.id === 'survey-app').icon, '📋')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
+  assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
+  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.1')
 
   const home = await callTool('gpp_start', {})
   assert.equal(home.title, 'GPP')
@@ -225,6 +227,13 @@ app-order: 5
   assert.match(drawingHtml, /replace-artwork/)
   assert.match(drawingHtml, /window\.gpp\.onCommand\(runAgentCommand\)/)
   assert.doesNotMatch(drawingHtml, /draw-circle|draw-stroke|canvas-clear/)
+  const shapeCountIndex = drawingHtml.indexOf('id="shapeCount"')
+  const statusIndex = drawingHtml.indexOf('id="status"')
+  const boardIndex = drawingHtml.indexOf('id="boardSvg"')
+  const markerIndex = drawingHtml.indexOf('class="marker-chip"')
+  const clearIndex = drawingHtml.indexOf('id="clearMarks"')
+  assert.ok(shapeCountIndex > 0 && statusIndex > shapeCountIndex, 'status sits after the shape count')
+  assert.ok(boardIndex > 0 && markerIndex > boardIndex && clearIndex > boardIndex, 'marker reminder and clear button sit below the canvas')
   const drawingWithArtwork = await callTool('gpp_open_app', {
     app: 'drawing-app',
     view_id: drawing.viewId,

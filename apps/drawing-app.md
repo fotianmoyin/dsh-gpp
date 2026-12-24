@@ -3,7 +3,7 @@ gpp-app: true
 app-id: drawing-app
 app-name: "AI 画板"
 app-title: "AI 画板"
-app-version: "2.0"
+app-version: "2.1"
 app-icon: "🎨"
 app-color: "#e26d3c"
 app-summary: "AI 负责绘制画面，用户用标记笔圈出需要修改的区域"
@@ -12,7 +12,7 @@ app-order: 20
 # AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：2.0
+> 文档版本：2.1
 > 保存时间：2026-12-24
 > 更新时间：2026-12-24
 > 界面标题：AI 画板
@@ -50,18 +50,19 @@ app-order: 20
 - 顶部标题区：
   - 小标题：`GPP · AI 画板`。
   - 标题：`AI 画板`。
-  - 副标题说明 AI 负责绘制，用户只需用标记笔指出要修改的区域。
-  - 右侧状态标签，`role="status"`、`aria-live="polite"`；初始文本 `AI 画作已就绪`，宽度固定并截断过长文本，避免画板布局跳动。
-- 画板工具栏：
-  - 左侧显示 AI 画作状态点和当前形状数量。
-  - 右侧显示标记笔说明，以及唯一的用户操作按钮 `清除标记`。界面不提供用户画圆、用户调色、用户调粗细或用户清空 AI 画作的工具。
+  - 副标题说明 AI 负责绘制，用户只需用标记笔指出要修改的区域，标记不会成为最终画作。
+- 画作信息栏（画布上方）：
+  - 显示 AI 画作状态点、当前形状数量，状态提醒紧跟在形状数量之后。
+  - 状态提醒使用 `role="status"`、`aria-live="polite"`；初始文本 `AI 画作已就绪`，文本过长时截断，避免画板布局跳动。
 - 画板区：
   - 主画布是 `#boardSvg`，使用 `viewBox="0 0 900 560"`；图形层和标记层分离。
   - 图形层显示 AI 画作，不接收指针事件。
   - 标记层显示用户标记，不接收指针事件。
   - 最上层是透明命中区域，接收主指针拖动；画布使用 `touch-action: none`，避免触摸滚动。
   - 用户画笔是固定样式的标记笔：暖白描边底座 + 亮粉色标记线，和 AI 画作明确区分。
-- 底部提示：说明在画布上拖动可以圈出要调整的区域，标记不是最终画作，AI 会通过 GPP 命令更新画面。
+- 画布下方的标记操作区：
+  - 只有一行：左侧是标记笔提醒，右侧是唯一的用户操作按钮 `清除标记`。
+  - 界面不提供用户画圆、用户调色、用户调粗细或用户清空 AI 画作的工具。
 
 ## 4. 操作与行为
 
@@ -185,6 +186,7 @@ app-order: 20
 
 ## 8. 版本记录
 
+- `2026-12-24` v2.1：把状态提醒移动到形状数量之后；标记笔提醒和清除标记按钮合并到画布下方一行。
 - `2026-12-24` v2.0：重做为 AI 画板。移除用户画圆、调色、粗细和清空画作工具；新增 AI 形状引擎、标记笔、AI 绘制命令和运行数据持久化。
 - `2026-12-23` v1.1：原用户绘图工具版本（已由 v2.0 取代）。
 
@@ -264,16 +266,17 @@ app-order: 20
     font-size: 13px;
   }
   .status {
-    flex: none;
-    min-width: 176px;
-    max-width: 300px;
-    padding: 8px 12px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 320px;
+    padding: 3px 9px;
     border: 1px solid var(--line);
     border-radius: 999px;
-    background: var(--panel);
+    background: var(--panel-soft);
     color: var(--muted);
-    font-size: 12px;
-    text-align: center;
+    font-size: 11px;
+    line-height: 1.5;
+    text-align: left;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -289,7 +292,7 @@ app-order: 20
   .studio-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 12px;
     flex-wrap: wrap;
     padding: 2px 4px 12px;
@@ -298,6 +301,8 @@ app-order: 20
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
     color: var(--muted);
     font-size: 12px;
   }
@@ -310,16 +315,20 @@ app-order: 20
     box-shadow: 0 0 0 4px var(--accent-soft);
   }
   .count { color: var(--muted); }
-  .mark-tools {
+  .mark-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 2px 0;
+    flex-wrap: nowrap;
   }
   .marker-chip {
     display: inline-flex;
     align-items: center;
+    flex: 1 1 auto;
     gap: 7px;
+    min-width: 0;
     padding: 7px 11px;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -327,14 +336,22 @@ app-order: 20
     color: var(--muted);
     font-size: 12px;
   }
+  .marker-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .mark-dot {
     width: 10px;
     height: 10px;
     border-radius: 50%;
     background: var(--marker);
     box-shadow: 0 0 0 3px rgba(255, 61, 110, 0.15);
+    flex: none;
   }
   .clear-button {
+    flex: none;
     border: 1px solid var(--line);
     border-radius: 999px;
     padding: 7px 12px;
@@ -342,6 +359,7 @@ app-order: 20
     color: var(--ink);
     cursor: pointer;
     font-size: 12px;
+    white-space: nowrap;
   }
   .clear-button:hover { border-color: var(--accent); color: var(--accent); }
   .clear-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -363,11 +381,6 @@ app-order: 20
     user-select: none;
     -webkit-user-select: none;
   }
-  .hint {
-    margin: 10px 2px 0;
-    color: var(--muted);
-    font-size: 12px;
-  }
   .ai-shape-new { animation: ai-reveal 0.44s ease-out both; }
   @keyframes ai-reveal {
     from { opacity: 0; filter: blur(3px); }
@@ -377,9 +390,7 @@ app-order: 20
     body { padding: 10px; }
     .studio { padding: 10px; border-radius: 18px; }
     h1 { font-size: 23px; }
-    .status { width: 100%; max-width: none; text-align: left; }
-    .studio-bar { align-items: flex-start; }
-    .marker-chip { width: 100%; justify-content: flex-start; }
+    .status { max-width: 240px; }
   }
 </style>
 </head>
@@ -389,9 +400,8 @@ app-order: 20
     <div>
       <div class="eyebrow">GPP · AI 画板</div>
       <h1 id="pageTitle">AI 画板</h1>
-      <p class="subtitle">AI 负责绘制画面。你只需用标记笔圈出想调整的区域，AI 会读取标记并修改画作。</p>
+      <p class="subtitle">AI 负责绘制画面。你只需用标记笔圈出想调整的区域；标记只用于指示，AI 会据此修改画作。</p>
     </div>
-    <div id="status" class="status" role="status" aria-live="polite">AI 画作已就绪</div>
   </header>
 
   <section class="studio" aria-labelledby="pageTitle">
@@ -400,10 +410,7 @@ app-order: 20
         <span class="ai-pulse" aria-hidden="true"></span>
         <strong>AI 画作</strong>
         <span id="shapeCount" class="count"></span>
-      </div>
-      <div class="mark-tools">
-        <span class="marker-chip"><span class="mark-dot" aria-hidden="true"></span>标记笔 · 圈出需要修改的区域</span>
-        <button id="clearMarks" class="clear-button" type="button">清除标记</button>
+        <span id="status" class="status" role="status" aria-live="polite">AI 画作已就绪</span>
       </div>
     </div>
 
@@ -425,7 +432,10 @@ app-order: 20
       </svg>
     </div>
 
-    <p class="hint">在画布上拖动，像用笔一样圈出想改的地方。标记只用于指示，不会成为最终画作；AI 会通过 GPP 命令更新画面。</p>
+    <div class="mark-row">
+      <span class="marker-chip"><span class="mark-dot" aria-hidden="true"></span><span class="marker-text">标记笔 · 圈出需要修改的区域</span></span>
+      <button id="clearMarks" class="clear-button" type="button">清除标记</button>
+    </div>
   </section>
 </main>
 <script>
