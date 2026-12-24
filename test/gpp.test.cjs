@@ -157,7 +157,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'survey-app').icon, '📋')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
-  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.2')
+  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.3')
 
   const home = await callTool('gpp_start', {})
   assert.equal(home.title, 'GPP')
@@ -225,6 +225,13 @@ app-order: 5
   assert.match(drawingHtml, /preserveAspectRatio="xMidYMid slice"/)
   assert.match(drawingHtml, /getScreenCTM/)
   assert.match(drawingHtml, /path: sampleAnnotationPath/)
+  assert.match(drawingHtml, /id="worldLayer"/)
+  assert.match(drawingHtml, /id="viewBadge"/)
+  assert.match(drawingHtml, /id="markTool"/)
+  assert.match(drawingHtml, /id="moveTool"/)
+  assert.match(drawingHtml, /addEventListener\('wheel'/)
+  assert.match(drawingHtml, /board-view/)
+  assert.match(drawingHtml, /Math\.hypot/)
   assert.match(drawingHtml, /boardSvg/)
   assert.match(drawingHtml, /board-annotate/)
   assert.match(drawingHtml, /replace-artwork/)
@@ -232,11 +239,14 @@ app-order: 5
   assert.doesNotMatch(drawingHtml, /draw-circle|draw-stroke|canvas-clear/)
   const shapeCountIndex = drawingHtml.indexOf('id="shapeCount"')
   const statusIndex = drawingHtml.indexOf('id="status"')
+  const viewBadgeIndex = drawingHtml.indexOf('id="viewBadge"')
   const boardIndex = drawingHtml.indexOf('id="boardSvg"')
+  const markToolIndex = drawingHtml.indexOf('id="markTool"')
   const markerIndex = drawingHtml.indexOf('class="marker-chip"')
   const clearIndex = drawingHtml.indexOf('id="clearMarks"')
   assert.ok(shapeCountIndex > 0 && statusIndex > shapeCountIndex, 'status sits after the shape count')
-  assert.ok(boardIndex > 0 && markerIndex > boardIndex && clearIndex > boardIndex, 'marker reminder and clear button sit below the canvas')
+  assert.ok(viewBadgeIndex > statusIndex && viewBadgeIndex < boardIndex, 'zoom badge follows the status')
+  assert.ok(boardIndex > 0 && markToolIndex > boardIndex && markerIndex > boardIndex && clearIndex > boardIndex, 'tool switch, marker reminder and clear button sit below the canvas')
   const drawingWithArtwork = await callTool('gpp_open_app', {
     app: 'drawing-app',
     view_id: drawing.viewId,

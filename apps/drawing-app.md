@@ -3,7 +3,7 @@ gpp-app: true
 app-id: drawing-app
 app-name: "AI 画板"
 app-title: "AI 画板"
-app-version: "2.2"
+app-version: "2.3"
 app-icon: "🎨"
 app-color: "#e26d3c"
 app-summary: "AI 负责绘制画面，用户用标记笔圈出需要修改的区域"
@@ -12,7 +12,7 @@ app-order: 20
 # AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：2.2
+> 文档版本：2.3
 > 保存时间：2026-12-24
 > 更新时间：2026-12-24
 > 界面标题：AI 画板
@@ -23,6 +23,7 @@ app-order: 20
 - 使用 `gpp_open_app` 打开本应用（app 传 `AI 画板` 或 `drawing-app`），读取末尾内嵌的可运行基线。不要重新生成或手写整份 HTML。
 - 如果 `$DSH_HOME/gpp/app-data/drawing-app/artwork.json` 存在且包含合法的 `artwork` 数组，读取它，并作为 `replacements: { "artwork": [...] }` 传入 `gpp_open_app`。文件不存在或无效时省略 `replacements`，页面使用内嵌的默认 AI 画作。
 - 用户主要通过画布上的“标记笔”圈出需要调整的区域。标记只用于指示 AI，不是最终画作；页面会自动上报 GPP `gesture` 事件并额外发送 `board-annotate` 摘要事件。
+- 画布支持鼠标滚轮缩放、双指捏合缩放和拖动平移。只有同时带 `board-annotate` 的 gesture 才是修改标记；`board-view` 或没有 `board-annotate` 的 gesture 只是视图导航，不要因此重绘画作。
 - AI 以 `gpp_command` 原地更新画作（`replace-artwork`、`add-shapes`、`remove-shapes`、`clear-artwork`、`clear-annotations`、`set-status`），不要为了普通标记重绘整页或重新生成 HTML。页面会原地刷新图形并保留用户当前视图。
 - AI 每次改变 `artwork` 后，把当前完整的 `artwork` 数组写入 `artwork.json`，使切换视图或重新打开后仍能保留画作。
 - 用户明确要求“保存为新基线”时，才把新画作同步回本文档的默认 `DEFAULT_ARTWORK` 和版本记录。
@@ -55,15 +56,17 @@ app-order: 20
 - 画作信息栏（台面上方、画布上方）：
   - 显示 AI 画作状态点、当前形状数量，状态提醒紧跟在形状数量之后。
   - 状态提醒使用 `role="status"`、`aria-live="polite"`；初始文本 `AI 画作已就绪`，文本过长时截断，避免画板布局跳动。
+  - 状态之后显示缩放比例按钮（如 `100%`），点击可重置缩放和位置。
 - 画板区：
   - 主画布是 `#boardSvg`，使用 `viewBox="0 0 900 1200"` 和 `preserveAspectRatio="xMidYMid slice"`；图形层和标记层分离。
   - 画布外框通过 `flex` 占据台面剩余高度；画布宽高铺满外框，页面不使用固定比例空出大面积空白。
+  - AI 图形层和用户标记层包在 `#worldLayer` 中；`#worldLayer` 通过 `translate(...) scale(...)` 承担缩放和平移，`#boardSvg` 始终铺满画布外框，白色画布边界不会随缩放移动。
   - 图形层显示 AI 画作，不接收指针事件。
   - 标记层显示用户标记，不接收指针事件。
   - 最上层是透明命中区域，接收主指针拖动；画布使用 `touch-action: none`，避免触摸滚动。
   - 用户画笔是固定样式的标记笔：暖白描边底座 + 亮粉色标记线，和 AI 画作明确区分。
 - 画布下方的标记操作区：
-  - 只有一行：左侧是标记笔提醒，右侧是唯一的用户操作按钮 `清除标记`。
+  - 只有一行：左侧是 `标记` / `移动` 工具切换，中间是标记笔提醒，右侧是 `清除标记`。
   - 界面不提供用户画圆、用户调色、用户调粗细或用户清空 AI 画作的工具。
 
 ## 4. 操作与行为
@@ -79,13 +82,33 @@ app-order: 20
 - 用户可以在同一画作上多次标记，最多保留 60 条标记；超过上限时移除最早的标记。
 - 标记层只供用户指示，不应被 AI 当成最终图形保留。AI 完成修改后应清理标记（命令默认会清理）。
 
-### 4.2 清除标记
+### 4.2 画布缩放与移动
+
+- 画布支持缩放和平移，操作只改变 `#worldLayer` 的视图变换，不改变 `900 × 1200` 画布坐标、AI 画作数据和标记数据。
+- 工具切换：
+  - `标记`（默认）：鼠标左键拖动、单指触摸拖动会绘制标记。
+  - `移动`：鼠标左键拖动、单指触摸拖动会平移画布。
+  - 工具切换按钮位于画布下方一行，激活项使用 `aria-pressed="true"`。
+- 缩放：
+  - 鼠标滚轮在画布上滚动时，以指针位置为中心缩放。
+  - 触摸双指捏合时，以双指中点为锚点缩放并同时支持双指平移。
+  - 缩放范围限制在 `25%` 到 `500%`。
+- 平移：
+  - 触摸双指拖动可平移，无论当前是 `标记` 还是 `移动` 工具。
+  - 鼠标中键或右键在画布上拖动可平移，不受当前工具限制。
+  - 画布外框的白色/纸张边界固定，平移和缩放只作用于其内部的画作与标记。
+- 缩放比例按钮显示当前缩放百分比；点击后重置到 `100%` 并把画作移回初始位置。
+- 双指手势开始时，如果已经用单指开始了一笔标记，应取消该笔标记，不发送 `board-annotate`；双指松开后，剩余的单指直到全部抬起前不再开始新的标记。
+- 每次平移、缩放结束后，页面发送 `board-view` 应用级事件，包含当前缩放、位移、工具和触发原因（`wheel`、`pinch`、`pan`、`drag`、`reset`）。滚轮缩放使用短延迟合并连续事件，避免每次滚轮刻度都唤醒 agent。
+- 缩放和平移是本地视图操作；`board-view` 不是修改画作的指令，agent 不应因为导航事件重绘画作。
+
+### 4.3 清除标记
 
 - 用户点击 `清除标记` 会清空全部标记，状态显示 `标记已清除`。
 - 清除标记不会修改 AI 画作；按钮点击本身会被 GPP 自动捕获为 `click`。
 - 如果没有标记，点击不会产生画面变化，只显示状态提示。
 
-### 4.3 AI 绘制命令
+### 4.4 AI 绘制命令
 
 页面通过 `window.gpp.onCommand(handler)` 接受以下命令。所有命令由 agent 用 `gpp_command` 发送，AI 是画作的唯一修改者。
 
@@ -102,7 +125,7 @@ app-order: 20
 - 成功的命令返回 `message` 和 `state`，`state` 包含 `artworkCount`、`annotationCount`、`status`。
 - 命令只允许操作 AI 画作与标记，不允许脚本或外部资源。
 
-### 4.4 形状数据约定
+### 4.5 形状数据约定
 
 每个形状对象至少包含 `id` 和 `type`。`id` 在整幅画作中必须唯一，长度不超过 80；命令中的形状必须提供 `id`。
 
@@ -131,9 +154,10 @@ app-order: 20
 }
 ```
 
-### 4.5 AI 工作流
+### 4.6 AI 工作流
 
 - 收到用户标记后，agent 调用 `gpp_events` 读取 `board-annotate`（含 `path` 画布坐标点）和 `gesture`（完整交互记录、边界、目标显示尺寸、画布 intrinsic 尺寸）。修改区域时优先使用 `board-annotate.path`。
+- 如果只收到没有 `board-annotate` 的 gesture 或 `board-view` 事件，说明用户正在平移或缩放视图，不应把这当成修改画作的标记请求。
 - 结合用户文字，判断要修改的区域。执行“删除圈选范围”这类请求时，以圈选路径闭合出的区域为范围；保留区域外图形，不要凭空猜测范围。
 - 用 `gpp_command` 更新画作。可以一次 `replace-artwork` 修改整幅画，也可以用多条 `add-shapes`/`remove-shapes` 让 AI 逐步绘制并让用户看到变化。
 - 用户标记是操作指令的范围提示，不是最终画面；AI 修改后应清理标记。需要逐步绘制时，可在最后一条指令设置 `clearAnnotations: true`。
@@ -141,7 +165,7 @@ app-order: 20
 - 调用 `gpp_events` 查看 `gpp-command-result`，只有在 `data.ok` 为 true 或收到成功回执后才向用户说明画作已更新。
 - 普通标记事件不得触发整页重绘；只有确实需要修改页面结构时才使用 `gpp_render`。
 
-### 4.6 运行数据与持久化
+### 4.7 运行数据与持久化
 
 - 画作数据目录：`$DSH_HOME/gpp/app-data/drawing-app/`。
 - 画作文件：`artwork.json`，格式为：
@@ -163,15 +187,19 @@ app-order: 20
 
 - 页面通过 `window.gpp.emit(name, data)` 发送应用级事件：
   - `board-annotate`：`annotationId`、`points`（原始采样点数）、`path`（最多 80 个 `{x,y}` 画布坐标点，已换算到 `900 × 1200`）、`bounds`（`x`、`y`、`width`、`height`）、`annotationCount`、`canvas`（`width`、`height`）。
+  - `board-view`：`scale`、`tx`、`ty`、`tool`、`reason`（`wheel`、`pinch`、`pan`、`drag`、`reset`）、`canvas`（`width`、`height`）。它只表示本地视图变化，不表示画作修改。
 - 以上事件在 GPP 中表现为 `custom` 类型；GPP 同时自动捕获画布上的 `gesture`、`click` 等事件。
 - 画布上的主指针拖拽必须产生 `gesture` 事件；手势数据包含完整采样路径、路径边界、目标显示尺寸、画布 intrinsic 尺寸、指针类型和持续时间。`gesture` 是完整交互记录；`board-annotate.path` 是同一笔在画布逻辑坐标中的采样，便于直接用于修改区域。
-- 页面通过 `window.gpp.onCommand(handler)` 接受第 4.3 节的命令；命令回执通过 `gpp-command-result` 事件返回。
+- 只有同时伴随 `board-annotate` 的 gesture 才代表用户标记了待修改区域；平移、缩放和双指手势产生的 gesture 没有对应的 `board-annotate`，agent 应将其视为视图导航，不要修改画作。
+- 页面通过 `window.gpp.onCommand(handler)` 接受第 4.4 节的命令；命令回执通过 `gpp-command-result` 事件返回。
 - 页面所有交互事件均应被 GPP 捕获并可按需读取；页面加载、内部初始化、命令处理和状态更新不得主动调用 `emit`，避免自动唤醒循环。
 
 ## 6. 验收标准
 
 - 打开后显示由 AI 绘制的初始竖幅风景画；画布铺满台面中的可用高度和宽度，深色台面与浅色画布边界清晰。
 - 界面没有用户画圆、用户调色、粗细或清空 AI 画作的工具。
+- 用户可以在“标记”模式下用单指或鼠标左键绘制标记，在“移动”模式下拖动平移画布；鼠标滚轮和双指捏合可缩放，鼠标中键/右键拖动可平移。
+- 缩放时以指针或双指中点为锚点；缩放比例按钮可重置到 `100%` 和初始位置。
 - 用户只能在画布上用标记笔圈出区域，并可点击清除标记；标记样式与 AI 画作明显不同。
 - 用户完成标记后，GPP 能读取到 gesture 路径和 `board-annotate` 摘要（含画布坐标 `path`）；页面不会主动重绘。
 - AI 可以通过 `gpp_command` 的 `replace-artwork`、`add-shapes`、`remove-shapes` 修改画作，页面原地更新；新形状有淡入反馈；成功后返回状态。
@@ -182,14 +210,17 @@ app-order: 20
 ## 7. 实现参考
 
 - 基线视图：无固定视图 ID；由 `gpp_open_app` 首次打开时创建。
-- 画布：`#boardSvg` 的 viewBox 为 `0 0 900 1200`，使用 `preserveAspectRatio="xMidYMid slice"`；AI 图形层为 `#artworkLayer`，标记层为 `#annotationLayer`，透明命中层为 `#hitArea`。
+- 画布：`#boardSvg` 的 viewBox 为 `0 0 900 1200`，使用 `preserveAspectRatio="xMidYMid slice"`；AI 图形层为 `#artworkLayer`，标记层为 `#annotationLayer`，二者包在 `#worldLayer` 中；透明命中层为 `#hitArea`。
 - 页面高度：`body` 为 `height: 100%`、隐藏横向滚动；`.workspace` 使用纵向 `flex`，`#boardSvg` 外框 `flex: 1` 铺满剩余空间。
+- 视图：`state.view` 保存 `scale`、`tx`、`ty`，`applyView()` 将 `translate(tx ty) scale(scale)` 应用到 `#worldLayer`；缩放比例按钮 `#viewBadge` 显示百分比并重置视图。
+- 工具：`state.tool` 为 `mark` 或 `move`；按钮 `#markTool` / `#moveTool` 切换。多指触摸使用 `touches`、`pinchState` 和 `panState` 分流，鼠标中键/右键拖动始终平移。
 - 默认画作和内置渐变位于末尾可运行基线中。默认画作的形状 ID 见第 2 节。
 - 应用数据默认路径：`$DSH_HOME/gpp/app-data/drawing-app/artwork.json`。
 - 页面不依赖 localStorage、sessionStorage、Cookie 或网络请求；全部图形由页内 JavaScript 生成。
 
 ## 8. 版本记录
 
+- `2026-12-24` v2.3：新增 `标记` / `移动` 工具切换、鼠标滚轮缩放、双指捏合缩放、双指/鼠标中键右键拖动平移、缩放比例复位按钮，以及 `board-view` 视图导航事件。
 - `2026-12-24` v2.2：画布改为竖幅 `900 × 1200` 并铺满页面剩余空间；新增深色画室台面和清晰画布边框；标记坐标改用屏幕矩阵换算，`board-annotate` 新增画布坐标采样路径。
 - `2026-12-24` v2.1：把状态提醒移动到形状数量之后；标记笔提醒和清除标记按钮合并到画布下方一行。
 - `2026-12-24` v2.0：重做为 AI 画板。移除用户画圆、调色、粗细和清空画作工具；新增 AI 形状引擎、标记笔、AI 绘制命令和运行数据持久化。
@@ -316,6 +347,20 @@ app-order: 20
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .view-badge {
+    flex: none;
+    min-width: 44px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    padding: 3px 9px;
+    background: transparent;
+    color: var(--desk-muted);
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .view-badge:hover { border-color: var(--desk-accent); color: var(--desk-ink); }
+  .view-badge:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
   .studio {
     flex: 1 1 auto;
     min-height: 0;
@@ -366,6 +411,31 @@ app-order: 20
     padding: 10px 2px 2px;
     flex-wrap: nowrap;
   }
+  .tool-switch {
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+  }
+  .tool-button {
+    border: 0;
+    border-radius: 999px;
+    padding: 5px 10px;
+    background: transparent;
+    color: var(--desk-muted);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tool-button[aria-pressed="true"] {
+    background: var(--desk-ink);
+    color: var(--desk);
+  }
+  .tool-button:hover { color: var(--desk-ink); }
+  .tool-button[aria-pressed="true"]:hover { color: var(--desk); }
+  .tool-button:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
   .marker-chip {
     display: inline-flex;
     align-items: center;
@@ -427,6 +497,8 @@ app-order: 20
     user-select: none;
     -webkit-user-select: none;
   }
+  #boardSvg[data-tool="move"] { cursor: grab; }
+  #boardSvg.panning { cursor: grabbing; }
   .ai-shape-new { animation: ai-reveal 0.44s ease-out both; }
   @keyframes ai-reveal {
     from { opacity: 0; filter: blur(3px); }
@@ -457,6 +529,7 @@ app-order: 20
         <strong>AI 画作</strong>
         <span id="shapeCount" class="count"></span>
         <span id="status" class="status" role="status" aria-live="polite">AI 画作已就绪</span>
+        <button id="viewBadge" class="view-badge" type="button" title="点击重置缩放和位置" aria-label="当前缩放 100%，点击重置视图">100%</button>
       </div>
     </div>
 
@@ -472,14 +545,20 @@ app-order: 20
             <stop offset="1" stop-color="#ff9b42"/>
           </radialGradient>
         </defs>
-        <g id="artworkLayer" pointer-events="none"></g>
-        <g id="annotationLayer" pointer-events="none"></g>
+        <g id="worldLayer" pointer-events="none">
+          <g id="artworkLayer" pointer-events="none"></g>
+          <g id="annotationLayer" pointer-events="none"></g>
+        </g>
         <rect id="hitArea" x="0" y="0" width="900" height="1200" fill="transparent" pointer-events="all"></rect>
       </svg>
     </div>
 
     <div class="mark-row">
-      <span class="marker-chip"><span class="mark-dot" aria-hidden="true"></span><span class="marker-text">标记笔 · 圈出需要修改的区域</span></span>
+      <div class="tool-switch" role="group" aria-label="画布工具">
+        <button id="markTool" class="tool-button" type="button" aria-pressed="true">标记</button>
+        <button id="moveTool" class="tool-button" type="button" aria-pressed="false">移动</button>
+      </div>
+      <span class="marker-chip"><span class="mark-dot" aria-hidden="true"></span><span id="toolHint" class="marker-text">标记笔 · 圈出需要修改的区域</span></span>
       <button id="clearMarks" class="clear-button" type="button">清除标记</button>
     </div>
   </section>
@@ -522,20 +601,34 @@ app-order: 20
     ];
 
     var boardSvg = document.getElementById('boardSvg');
+    var worldLayer = document.getElementById('worldLayer');
     var artworkLayer = document.getElementById('artworkLayer');
     var annotationLayer = document.getElementById('annotationLayer');
     var statusEl = document.getElementById('status');
     var shapeCountEl = document.getElementById('shapeCount');
+    var viewBadge = document.getElementById('viewBadge');
+    var markToolButton = document.getElementById('markTool');
+    var moveToolButton = document.getElementById('moveTool');
+    var toolHint = document.getElementById('toolHint');
     var clearMarksButton = document.getElementById('clearMarks');
 
+    var MIN_SCALE = 0.25;
+    var MAX_SCALE = 5;
     var state = {
       artwork: [],
       annotations: [],
       status: 'AI 画作已就绪',
       drawing: null,
       markSerial: 0,
-      shapeSerial: 0
+      shapeSerial: 0,
+      tool: 'mark',
+      view: { scale: 1, tx: 0, ty: 0 }
     };
+    var touches = new Map();
+    var panState = null;
+    var pinchState = null;
+    var suppressTouchMark = false;
+    var viewEmitTimer = 0;
 
     function clamp(value, min, max) {
       return Math.min(max, Math.max(min, value));
@@ -811,7 +904,7 @@ app-order: 20
     }
 
     function canvasPoint(event) {
-      var matrix = boardSvg.getScreenCTM && boardSvg.getScreenCTM();
+      var matrix = worldLayer.getScreenCTM && worldLayer.getScreenCTM();
       if (matrix && boardSvg.createSVGPoint) {
         var source = boardSvg.createSVGPoint();
         source.x = Number(event.clientX);
@@ -821,9 +914,104 @@ app-order: 20
       }
       var rect = boardSvg.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-      var x = ((Number(event.clientX) - rect.left) / rect.width) * VIEW_W;
-      var y = ((Number(event.clientY) - rect.top) / rect.height) * VIEW_H;
-      return { x: clamp(x, 0, VIEW_W), y: clamp(y, 0, VIEW_H) };
+      var viewX = ((Number(event.clientX) - rect.left) / rect.width) * VIEW_W;
+      var viewY = ((Number(event.clientY) - rect.top) / rect.height) * VIEW_H;
+      return {
+        x: clamp((viewX - state.view.tx) / state.view.scale, 0, VIEW_W),
+        y: clamp((viewY - state.view.ty) / state.view.scale, 0, VIEW_H)
+      };
+    }
+
+    function screenToView(clientX, clientY) {
+      if (!boardSvg.getScreenCTM || !boardSvg.createSVGPoint) return null;
+      var matrix = boardSvg.getScreenCTM();
+      if (!matrix) return null;
+      var point = boardSvg.createSVGPoint();
+      point.x = Number(clientX);
+      point.y = Number(clientY);
+      var local = point.matrixTransform(matrix.inverse());
+      return { x: local.x, y: local.y };
+    }
+
+    function applyView() {
+      worldLayer.setAttribute(
+        'transform',
+        'translate(' + state.view.tx + ' ' + state.view.ty + ') scale(' + state.view.scale + ')'
+      );
+      var percent = Math.round(state.view.scale * 100);
+      viewBadge.textContent = percent + '%';
+      viewBadge.setAttribute('aria-label', '当前缩放 ' + percent + '%，点击重置视图');
+    }
+
+    function setView(scale, tx, ty) {
+      state.view.scale = clamp(scale, MIN_SCALE, MAX_SCALE);
+      state.view.tx = tx;
+      state.view.ty = ty;
+      applyView();
+    }
+
+    function zoomAt(clientX, clientY, factor) {
+      var view = screenToView(clientX, clientY);
+      if (!view) return false;
+      var nextScale = clamp(state.view.scale * factor, MIN_SCALE, MAX_SCALE);
+      if (Math.abs(nextScale - state.view.scale) < 0.0001) return false;
+      var worldX = (view.x - state.view.tx) / state.view.scale;
+      var worldY = (view.y - state.view.ty) / state.view.scale;
+      state.view.scale = nextScale;
+      state.view.tx = view.x - worldX * nextScale;
+      state.view.ty = view.y - worldY * nextScale;
+      applyView();
+      return true;
+    }
+
+    function emitView(reason) {
+      var bridge = window.gpp || window.viewworker;
+      if (!bridge || typeof bridge.emit !== 'function') return;
+      bridge.emit('board-view', {
+        scale: Math.round(state.view.scale * 1000) / 1000,
+        tx: Math.round(state.view.tx * 10) / 10,
+        ty: Math.round(state.view.ty * 10) / 10,
+        tool: state.tool,
+        reason: reason,
+        canvas: { width: VIEW_W, height: VIEW_H }
+      });
+    }
+
+    function scheduleViewEmit(reason) {
+      if (viewEmitTimer) window.clearTimeout(viewEmitTimer);
+      viewEmitTimer = window.setTimeout(function () {
+        viewEmitTimer = 0;
+        emitView(reason);
+      }, 280);
+    }
+
+    function resetView() {
+      state.view.scale = 1;
+      state.view.tx = 0;
+      state.view.ty = 0;
+      applyView();
+      emitView('reset');
+    }
+
+    function cancelDrawing() {
+      var drawing = state.drawing;
+      if (!drawing) return;
+      state.drawing = null;
+      drawing.group.remove();
+      try { boardSvg.releasePointerCapture(drawing.pointerId); } catch (error) {}
+      updateMeta();
+    }
+
+    function setTool(tool) {
+      if (tool !== 'mark' && tool !== 'move') return;
+      state.tool = tool;
+      markToolButton.setAttribute('aria-pressed', String(tool === 'mark'));
+      moveToolButton.setAttribute('aria-pressed', String(tool === 'move'));
+      toolHint.textContent = tool === 'mark'
+        ? '标记笔 · 圈出需要修改的区域'
+        : '移动画布 · 拖动平移，滚轮或双指缩放';
+      boardSvg.setAttribute('data-tool', tool);
+      boardSvg.classList.remove('panning');
     }
 
     function sampleAnnotationPath(points, limit) {
@@ -891,8 +1079,8 @@ app-order: 20
       emitAnnotation(state.annotations[state.annotations.length - 1]);
     }
 
-    boardSvg.addEventListener('pointerdown', function (event) {
-      if (state.drawing !== null || event.isPrimary === false || event.button !== 0) return;
+    function startMarking(event) {
+      if (state.drawing) return;
       var point = canvasPoint(event);
       if (point === null) return;
       event.preventDefault();
@@ -908,9 +1096,9 @@ app-order: 20
       };
       try { boardSvg.setPointerCapture(event.pointerId); } catch (error) {}
       updateMeta();
-    });
+    }
 
-    boardSvg.addEventListener('pointermove', function (event) {
+    function moveMarking(event) {
       var drawing = state.drawing;
       if (!drawing || event.pointerId !== drawing.pointerId) return;
       var point = canvasPoint(event);
@@ -919,14 +1107,217 @@ app-order: 20
       if (Math.abs(point.x - last.x) + Math.abs(point.y - last.y) < 1.5) return;
       drawing.points.push(point);
       updateAnnotationGroup(drawing.group, drawing.points);
+    }
+
+    function startPan(event) {
+      var view = screenToView(event.clientX, event.clientY);
+      if (!view) return false;
+      panState = {
+        pointerId: event.pointerId,
+        kind: event.pointerType === 'touch' ? 'touch' : 'mouse',
+        startViewX: view.x,
+        startViewY: view.y,
+        startTx: state.view.tx,
+        startTy: state.view.ty,
+        moved: false
+      };
+      boardSvg.classList.add('panning');
+      try { boardSvg.setPointerCapture(event.pointerId); } catch (error) {}
+      return true;
+    }
+
+    function updatePan(event) {
+      if (!panState || panState.pointerId !== event.pointerId) return;
+      var view = screenToView(event.clientX, event.clientY);
+      if (!view) return;
+      var dx = view.x - panState.startViewX;
+      var dy = view.y - panState.startViewY;
+      if (Math.abs(dx) + Math.abs(dy) > 0.01) panState.moved = true;
+      setView(state.view.scale, panState.startTx + dx, panState.startTy + dy);
+    }
+
+    function finishPan(event) {
+      if (!panState || panState.pointerId !== event.pointerId) return false;
+      var moved = panState.moved;
+      var kind = panState.kind;
+      panState = null;
+      boardSvg.classList.remove('panning');
+      try { boardSvg.releasePointerCapture(event.pointerId); } catch (error) {}
+      if (moved) emitView(kind === 'touch' ? 'pan' : 'drag');
+      return true;
+    }
+
+    function startPinch() {
+      var list = [];
+      touches.forEach(function (entry) { list.push(entry); });
+      if (list.length < 2) return;
+      var a = screenToView(list[0].clientX, list[0].clientY);
+      var b = screenToView(list[1].clientX, list[1].clientY);
+      if (!a || !b) return;
+      var midX = (a.x + b.x) / 2;
+      var midY = (a.y + b.y) / 2;
+      var distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (distance < 1) return;
+      pinchState = {
+        startDistance: distance,
+        startScale: state.view.scale,
+        worldMidX: (midX - state.view.tx) / state.view.scale,
+        worldMidY: (midY - state.view.ty) / state.view.scale,
+        moved: false
+      };
+      panState = null;
+      boardSvg.classList.remove('panning');
+      list.slice(0, 2).forEach(function (entry) {
+        try { boardSvg.setPointerCapture(entry.pointerId); } catch (error) {}
+      });
+    }
+
+    function updatePinch() {
+      if (!pinchState) return;
+      var list = [];
+      touches.forEach(function (entry) { list.push(entry); });
+      if (list.length < 2) return;
+      var a = screenToView(list[0].clientX, list[0].clientY);
+      var b = screenToView(list[1].clientX, list[1].clientY);
+      if (!a || !b) return;
+      var midX = (a.x + b.x) / 2;
+      var midY = (a.y + b.y) / 2;
+      var distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (distance < 1) return;
+      var nextScale = clamp(
+        pinchState.startScale * (distance / pinchState.startDistance),
+        MIN_SCALE,
+        MAX_SCALE
+      );
+      setView(
+        nextScale,
+        midX - pinchState.worldMidX * nextScale,
+        midY - pinchState.worldMidY * nextScale
+      );
+      pinchState.moved = true;
+    }
+
+    function finishPinch(cancelled) {
+      if (!pinchState) return;
+      var moved = pinchState.moved;
+      pinchState = null;
+      boardSvg.classList.remove('panning');
+      if (moved && !cancelled) emitView('pinch');
+      suppressTouchMark = touches.size > 0;
+    }
+
+    boardSvg.addEventListener('pointerdown', function (event) {
+      var isTouch = event.pointerType === 'touch';
+
+      if (isTouch) {
+        touches.set(event.pointerId, {
+          pointerId: event.pointerId,
+          clientX: Number(event.clientX),
+          clientY: Number(event.clientY)
+        });
+        try { boardSvg.setPointerCapture(event.pointerId); } catch (error) {}
+
+        if (touches.size >= 2) {
+          cancelDrawing();
+          panState = null;
+          boardSvg.classList.remove('panning');
+          startPinch();
+          event.preventDefault();
+          return;
+        }
+
+        if (suppressTouchMark) return;
+        if (state.tool === 'move') {
+          if (startPan(event)) event.preventDefault();
+        } else {
+          startMarking(event);
+        }
+        return;
+      }
+
+      if (event.pointerType === 'mouse' && (event.button === 1 || event.button === 2)) {
+        if (startPan(event)) event.preventDefault();
+        return;
+      }
+      if (event.button !== 0) return;
+      if (state.tool === 'move') {
+        if (startPan(event)) event.preventDefault();
+      } else {
+        startMarking(event);
+      }
     });
 
+    boardSvg.addEventListener('pointermove', function (event) {
+      if (event.pointerType === 'touch') {
+        if (touches.has(event.pointerId)) {
+          var entry = touches.get(event.pointerId);
+          entry.clientX = Number(event.clientX);
+          entry.clientY = Number(event.clientY);
+        }
+        if (pinchState) {
+          updatePinch();
+          event.preventDefault();
+          return;
+        }
+        if (panState && panState.kind === 'touch' && panState.pointerId === event.pointerId) {
+          updatePan(event);
+          event.preventDefault();
+          return;
+        }
+        moveMarking(event);
+        return;
+      }
+      if (panState && panState.pointerId === event.pointerId) {
+        updatePan(event);
+        return;
+      }
+      moveMarking(event);
+    });
+
+    function endPointer(event, cancelled) {
+      if (event.pointerType === 'touch') {
+        touches.delete(event.pointerId);
+        if (pinchState && touches.size < 2) finishPinch(cancelled);
+        if (panState && panState.kind === 'touch' && panState.pointerId === event.pointerId) finishPan(event);
+        if (state.drawing && state.drawing.pointerId === event.pointerId) finishDrawing(event, cancelled);
+        if (touches.size === 0) {
+          suppressTouchMark = false;
+          if (pinchState) finishPinch(cancelled);
+        }
+        return;
+      }
+      if (panState && panState.pointerId === event.pointerId) {
+        finishPan(event);
+        return;
+      }
+      if (state.drawing && state.drawing.pointerId === event.pointerId) {
+        finishDrawing(event, cancelled);
+      }
+    }
+
     boardSvg.addEventListener('pointerup', function (event) {
-      finishDrawing(event, false);
+      endPointer(event, false);
     });
 
     boardSvg.addEventListener('pointercancel', function (event) {
-      finishDrawing(event, true);
+      endPointer(event, true);
+    });
+
+    boardSvg.addEventListener('wheel', function (event) {
+      event.preventDefault();
+      var delta = Number(event.deltaY);
+      if (event.deltaMode === 1) delta *= 16;
+      else if (event.deltaMode === 2) delta *= 240;
+      if (!delta) delta = event.deltaX;
+      if (!delta) return;
+      var factor = Math.exp(-delta * 0.0015);
+      if (zoomAt(event.clientX, event.clientY, factor)) {
+        scheduleViewEmit('wheel');
+      }
+    }, { passive: false });
+
+    boardSvg.addEventListener('contextmenu', function (event) {
+      event.preventDefault();
     });
 
     clearMarksButton.addEventListener('click', function () {
@@ -936,6 +1327,20 @@ app-order: 20
       }
       clearAnnotations();
       setStatus('标记已清除');
+    });
+
+    markToolButton.addEventListener('click', function () {
+      if (state.drawing) cancelDrawing();
+      setTool('mark');
+    });
+
+    moveToolButton.addEventListener('click', function () {
+      if (state.drawing) cancelDrawing();
+      setTool('move');
+    });
+
+    viewBadge.addEventListener('click', function () {
+      resetView();
     });
 
     function boardSummary() {
@@ -1036,6 +1441,8 @@ app-order: 20
     setStatus(initialStatus);
     renderArtwork(null);
     updateMeta();
+    setTool('mark');
+    applyView();
 
     if (window.gpp && typeof window.gpp.onCommand === 'function') {
       window.gpp.onCommand(runAgentCommand);
