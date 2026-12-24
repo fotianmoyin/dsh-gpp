@@ -26,7 +26,7 @@ app-order: 10
 - 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/gpp/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。5 种调查模板随基线提供，不需要注入。
 - 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `gpp_open_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
 - 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。首页的“开始填写”按钮会按所选调查直接进入答题页；聊天中的 `start-new` 可用可选 `surveyId` 选择调查。
-- 用户可以在聊天中要求操作界面。Agent 用 `gpp_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.gpp.onCommand` 处理（旧页面使用 `window.viewworker` 别名），并以 `gpp-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
+- 用户可以在聊天中要求操作界面。Agent 用 `gpp_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.gpp.onCommand` 处理，并以 `gpp-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
 
 ## 1. 应用目标
 

@@ -7,7 +7,7 @@
 - 每个应用一个 Markdown 文件，文件名使用小写英文和连字符（例如 `drawing-app.md`）。
 - [_template.md](_template.md) 是新应用模板，不是应用。
 - 文档以中文书写，描述应用目标、当前基线、界面结构、操作与行为、GPP 数据契约、验收标准、实现参考和版本记录。
-- 应用文档开头必须有 YAML 元数据块，供 GPP 识别并在主屏上展示：gpp-app: true、app-id、app-name、app-title、app-version、app-icon、app-color、app-summary、app-order；格式见 [_template.md](_template.md)。旧文档的 viewworker-app: true 仍会被识别为旧版兼容标记。YAML 之后的中文元数据块继续保留，两处内容保持一致。
+- 应用文档开头必须有 YAML 元数据块，供 GPP 识别并在主屏上展示：gpp-app: true、app-id、app-name、app-title、app-version、app-icon、app-color、app-summary、app-order；格式见 [_template.md](_template.md)。YAML 之后的中文元数据块继续保留，两处内容保持一致。
 - 文档是应用的持久定义，也是执行应用的依据；每次执行时按文档启动或更新界面，并响应用户的界面操作。
 - 文档末尾必须内嵌可运行基线 HTML，供 `gpp_render_app` 直接读取。使用 `<!-- gpp-runtime-html:start -->` 和 `<!-- gpp-runtime-html:end -->` 包住一个 `html` 代码块；正文需求是权威描述，嵌入的 HTML 是保存时的可运行实现，两者必须保持一致。
 - 需要由 agent 注入的运行数据，在基线 HTML 中用 `/*__GPP_DATA_START__:key*/默认值/*__GPP_DATA_END__:key*/` 标记。启动时通过 `gpp_render_app` 的 `replacements` 按 key 替换；没有传入的 key 保留默认值。

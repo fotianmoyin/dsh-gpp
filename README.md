@@ -8,16 +8,14 @@ GPP is an AI-based application system. It presents an OS-style home screen in th
 
 The interface-transport layer (ViewWorker) renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `gpp_events`.
 
-## Naming and compatibility
+## Naming
 
 - **GPP** is the product, system layer, tab label, and public tool prefix (`gpp_*`).
-- **ViewWorker** is still the internal interface-transport implementation. There is no separate ViewWorker plugin; this bundle contains both layers.
-- Compatibility names remain registered so existing documents, skills, and sessions keep working: the deprecated `viewworker_*` tool aliases, `window.viewworker` bridge aliases, `data-viewworker-gesture`, and `viewworker-app: true` metadata.
-- Some internal session projections and the previous storage path still use `viewworker` names. GPP storage lives at `$DSH_HOME/gpp` and migrates from `$DSH_HOME/viewworker`.
+- ViewWorker is only the internal implementation name of the interface transport. There is no ViewWorker plugin, public tool prefix, bridge name, or legacy alias.
 
 ## Installation
 
-GPP ships as a DSH plugin bundle containing the GPP system layer and the ViewWorker transport. Install it with the DSH plugin manager from the latest release tarball:
+GPP ships as a DSH plugin bundle containing the GPP system layer and its interface transport. Install it with the DSH plugin manager from the latest release tarball:
 
 ```sh
 dsh plugin add https://github.com/fotianmoyin/dsh-gpp/releases/latest/download/gpp.tgz
@@ -31,7 +29,7 @@ GPP adds three system-level tools on top of the interface transport:
 
 ### `gpp_start`
 
-Starts GPP and renders the OS-style home screen with app icons. It discovers GPP apps in the current workspace and the apps bundled with GPP, using Markdown documents with `gpp-app: true` (legacy `viewworker-app: true` is still recognized). The home lists the survey and AI canvas apps from this package, plus any apps found in the workspace. Each tile shows the app's icon, title, and color from its metadata.
+Starts GPP and renders the OS-style home screen with app icons. It discovers GPP apps in the current workspace and the apps bundled with GPP, using Markdown documents with `gpp-app: true`. The home lists the survey and AI canvas apps from this package, plus any apps found in the workspace. Each tile shows the app's icon, title, and color from its metadata.
 
 ### `gpp_list_apps`
 
@@ -49,7 +47,7 @@ The GPP home resource lives in [system/gpp-home.md](system/gpp-home.md). App met
 
 ## Interface transport tools (GPP names)
 
-The interface transport tools use the GPP `gpp_*` names. ViewWorker remains the internal transport name; the former `viewworker_*` names remain registered as deprecated compatibility aliases, so existing skills, documents, and sessions can keep calling them.
+The interface transport tools use the GPP `gpp_*` names. There are no ViewWorker tool aliases.
 
 ### `gpp_render`
 
@@ -70,7 +68,7 @@ Renders or updates an interface from a workspace file without sending its HTML t
 - `view_id`: optional existing view to update. Omit it to create a new interface.
 - `replacements`: optional JSON values keyed by runtime data markers in the baseline. A marker wraps its current default as `/*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/`; provided keys replace the value, omitted keys keep their defaults, and unknown keys are rejected.
 
-For a Markdown document, the tool reads the block between `<!-- gpp-runtime-html:start -->` and `<!-- gpp-runtime-html:end -->`. A document without those markers may contain exactly one `html` code block instead. This is the fast path for “启动xxx应用”: the model locates the document, reads the requirements and runtime data, and passes only the path plus a small `replacements` object. It does not regenerate the interface HTML, which is the usual reason a first launch in a new environment is slow. Rendering, storage, projections, auto-open, and interaction capture are identical to `gpp_render`. A Markdown document with `gpp-app: true` (or legacy `viewworker-app: true`) carries GPP app metadata into the view, so apps started through this path share the same GPP app bar; a document with `gpp-system: home` is marked as a GPP home view.
+For a Markdown document, the tool reads the block between `<!-- gpp-runtime-html:start -->` and `<!-- gpp-runtime-html:end -->`. A document without those markers may contain exactly one `html` code block instead. This is the fast path for “启动xxx应用”: the model locates the document, reads the requirements and runtime data, and passes only the path plus a small `replacements` object. It does not regenerate the interface HTML, which is the usual reason a first launch in a new environment is slow. Rendering, storage, projections, auto-open, and interaction capture are identical to `gpp_render`. A Markdown document with `gpp-app: true` carries GPP app metadata into the view, so apps started through this path share the same GPP app bar; a document with `gpp-system: home` is marked as a GPP home view.
 
 ### `gpp_open`
 
@@ -102,7 +100,7 @@ Sends an app-defined structured command to the session's current live interface 
 - `view_id`: optional current view identifier. Only the session's current interface can receive commands.
 - `command`: an object with a non-empty string `type` plus optional app-specific fields. The application defines what each command type means.
 
-The call returns once the command is queued for the live page. The page handles it only if its HTML registered `window.gpp.onCommand(handler)`; the legacy `window.viewworker.onCommand(handler)` alias is still accepted. Every attempt produces a custom `gpp-command-result` event with `data.commandId`, `data.ok`, and either `data.error` (rejected) or `data.result` (the handler's return value). Read `gpp_events` after the returned cursor to confirm the acknowledgement and see any click, change, input, or custom events caused by the command. A page without a command handler replies with `ok:false`; the agent must not claim the action succeeded without a successful acknowledgement.
+The call returns once the command is queued for the live page. The page handles it only if its HTML registered `window.gpp.onCommand(handler)`. Every attempt produces a custom `gpp-command-result` event with `data.commandId`, `data.ok`, and either `data.error` (rejected) or `data.result` (the handler's return value). Read `gpp_events` after the returned cursor to confirm the acknowledgement and see any click, change, input, or custom events caused by the command. A page without a command handler replies with `ok:false`; the agent must not claim the action succeeded without a successful acknowledgement.
 
 For example, a page can register a handler that reuses its normal UI behaviour:
 
@@ -152,13 +150,13 @@ The plugin registers the model-facing `gpp-apps` skill at runtime. When the user
 
 The generated page is loaded into an iframe with `sandbox="allow-scripts allow-forms"`. It cannot read the DSH page, its storage, or its authenticated API responses. Browser storage (`localStorage`, `sessionStorage`, cookies), `alert`/`confirm`/`prompt`, popups, downloads, and top-level navigation are unavailable. The page is self-contained: relative asset URLs resolve against the DSH page rather than the generated document, so external assets should use absolute or data URLs.
 
-The injected bridge provides `window.gpp.emit(name, data)` for application-level events; `window.viewworker.emit` remains as a compatibility alias for existing generated pages. Those events reach the agent as `type: "custom"` with the given name and a bounded JSON value. Automated events use these types: `click`, `input`, `change`, `focus`, `submit`, `scroll`, `gesture`, and `custom`. Password field values are redacted. Input values are clipped, input events are debounced by field, and scroll events are throttled. A pending input is flushed before a click, change, focus, submit, page hide, or custom event so the recorded event order stays readable. Call `emit` only in response to user action or a deliberate one-off notice; emitting on every load or update can make an automatic wake trigger a render that emits again in a loop. Because focus and scroll are captured too, autofocusing a field or scrolling the page can itself wake the agent.
+The injected bridge provides `window.gpp.emit(name, data)` for application-level events. Those events reach the agent as `type: "custom"` with the given name and a bounded JSON value. Automated events use these types: `click`, `input`, `change`, `focus`, `submit`, `scroll`, `gesture`, and `custom`. Password field values are redacted. Input values are clipped, input events are debounced by field, and scroll events are throttled. A pending input is flushed before a click, change, focus, submit, page hide, or custom event so the recorded event order stays readable. Call `emit` only in response to user action or a deliberate one-off notice; emitting on every load or update can make an automatic wake trigger a render that emits again in a loop. Because focus and scroll are captured too, autofocusing a field or scrolling the page can itself wake the agent.
 
-The bridge also provides `window.gpp.onCommand(handler)` so a page can accept structured commands sent by `gpp_command`; `window.viewworker.onCommand` remains a compatibility alias. The handler runs synchronously in the sandboxed page and receives the command object. Its return value becomes `data.result` in the `gpp-command-result` event; a thrown error becomes `ok:false` with the error message in `data.error`. Registering a handler again replaces the previous one. The bridge ignores repeated deliveries of the same command id for the lifetime of the page. Commands addressed to another view or older than the freshness window are ignored. A page that needs chat-driven actions should validate the command, reuse its normal state transitions and validation, and return a small JSON-serializable summary. The handler must not send app-level events on page load.
+The bridge also provides `window.gpp.onCommand(handler)` so a page can accept structured commands sent by `gpp_command`. The handler runs synchronously in the sandboxed page and receives the command object. Its return value becomes `data.result` in the `gpp-command-result` event; a thrown error becomes `ok:false` with the error message in `data.error`. Registering a handler again replaces the previous one. The bridge ignores repeated deliveries of the same command id for the lifetime of the page. Commands addressed to another view or older than the freshness window are ignored. A page that needs chat-driven actions should validate the command, reuse its normal state transitions and validation, and return a small JSON-serializable summary. The handler must not send app-level events on page load.
 
 Click events include element-local coordinates (`localX`, `localY`) and the target's displayed size, plus intrinsic canvas dimensions when the target is a canvas. This lets the agent map a click onto the interface it generated.
 
-Pointer drags become `gesture` events when a primary pointer is pressed on a `canvas`, an `svg`, or an element with the `data-gpp-gesture` attribute; the legacy `data-viewworker-gesture` attribute is still recognized. The bridge samples the path at up to 80 points, in coordinates local to that surface, and reports the target display size, canvas intrinsic size, path bounds, pointer type, and duration. A gesture is emitted on pointer release or cancellation. It does not prevent the page's own pointer handlers from running, and it does not record hovering without a press. For a visual interaction surface built from ordinary elements, add `data-gpp-gesture` to its container so circling, dragging, and selection gestures carry an interpretable path. The page's own `window.gpp.emit` events remain the place for semantic labels, colors, and values.
+Pointer drags become `gesture` events when a primary pointer is pressed on a `canvas`, an `svg`, or an element with the `data-gpp-gesture` attribute. The bridge samples the path at up to 80 points, in coordinates local to that surface, and reports the target display size, canvas intrinsic size, path bounds, pointer type, and duration. A gesture is emitted on pointer release or cancellation. It does not prevent the page's own pointer handlers from running, and it does not record hovering without a press. For a visual interaction surface built from ordinary elements, add `data-gpp-gesture` to its container so circling, dragging, and selection gestures carry an interpretable path. The page's own `window.gpp.emit` events remain the place for semantic labels, colors, and values.
 
 The interface transport reports interaction geometry, not screenshots or canvas pixels. Because the agent generated the interface, it can map local coordinates onto the elements it created. A page that needs the agent to know values beyond geometry should also call `window.gpp.emit` with those values.
 
@@ -169,7 +167,7 @@ Views and their event traces are stored below `$DSH_HOME/gpp/views/<viewId>/`:
 - `meta.json`: title, owner session, HTML, timestamps, and optional GPP app or home metadata.
 - `events.jsonl`: one recorded event per line.
 
-On first launch after the GPP migration, the Host copies `$DSH_HOME/viewworker` into `$DSH_HOME/gpp` without overwriting files that already exist in the new location, and writes `.gpp-storage-migrated` there. The legacy tree is left in place as a recoverable backup. This copies view history and app data such as survey responses into the GPP storage root.
+GPP stores its views and app data below `$DSH_HOME/gpp/`.
 
 The current interface is carried by the `viewworker` session projection, so the GPP tab and opener remain available after a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A `viewworkerCommand` projection delivers one-shot structured commands from `gpp_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
 

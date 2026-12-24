@@ -15,7 +15,7 @@ app-version: "1.3"
 
 ## 1. 系统定位
 
-- GPP 是一个基于 AI 的操作系统层，底层通过 ViewWorker 透传界面与用户交互。
+- GPP 是一个基于 AI 的操作系统层，底层通过 GPP 界面透传层与用户交互。
 - 每个 GPP 应用都是一份可执行任务清单；主屏以应用图标的形式陈列这些应用。
 - 用户可以通过底部 dock、应用页图标或对话启动应用。
 - 主屏支持多个屏幕：应用页在前，最后一个屏幕是系统概览；用户可以水平滑动、点击页面指示器或使用左右方向键切换屏幕。
@@ -63,7 +63,7 @@ app-version: "1.3"
   - 初始加载不发送该事件；只点击当前页指示器不发送。
 - 屏幕切换区域 `#screenViewport` 带 `data-gpp-gesture`，因此水平滑动会产生 GPP `gesture` 事件；页面自己发出的 `gpp-home-screen` 提供屏幕语义。
 - 滑动切换使用最多 300 毫秒的点击抑制时间，避免滑动结束时误启动应用；抑制在 `window` 捕获阶段处理，因此滑动结束产生的兼容 `click` 不会被 GPP 记录。页面指示器和 dock 位于滑动区域之外。
-- 页面优先使用 `window.gpp.emit`；兼容旧桥时回退到 `window.viewworker.emit`。
+- 页面使用 `window.gpp.emit` 发送应用级事件。
 - 不在主屏中嵌入或直接渲染其他应用；应用启动由 GPP 系统打开对应任务清单/界面。
 - `apps` 由 GPP 宿主在启动时通过可运行基线的数据注入点提供，不由浏览器读取磁盘。
 - 主屏本身不持久化运行数据。
@@ -624,7 +624,7 @@ app-version: "1.3"
     function emitGpp(name, data) {
       var bridge = null;
       if (window.gpp && typeof window.gpp.emit === 'function') bridge = window.gpp;
-      else if (window.viewworker && typeof window.viewworker.emit === 'function') bridge = window.viewworker;
+
       if (!bridge) return false;
       bridge.emit(name, data);
       return true;

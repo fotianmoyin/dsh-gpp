@@ -8,16 +8,14 @@ GPP 是一个基于 AI 的应用系统。它在右侧栏的 **GPP** 视图中呈
 
 界面透传层（ViewWorker）为 GPP 渲染界面并传输交互。会话的当前界面显示在右侧栏中。Agent 可以使用专用工具打开已存储的界面或关闭该标签页。标签页关闭后，输入框上方的界面打开器仍可重新打开当前界面。点击、输入、变更、焦点、表单提交、滚动、指针拖动以及页面自身发出的事件都会被记录，每个捕获到的交互都会自动回传给 Agent；当 Agent 空闲时，这会开启一个新的 GPP 通知回合。在 canvas、SVG 和带标记表面上的指针拖动会携带目标本地坐标和采样路径，因此 Agent 可以解释视觉选择和草图。这些事件也可以随时通过 `gpp_events` 读取。
 
-## 命名与兼容性
+## 命名
 
 - **GPP** 是产品、系统层、标签页名称和公开工具前缀（`gpp_*`）。
-- **ViewWorker** 仍是内部界面透传实现。没有单独的 ViewWorker 插件；这个 bundle 同时包含这两层。
-- 兼容名称继续保留，使现有文档、技能和会话仍可工作：已弃用的 `viewworker_*` 工具别名、`window.viewworker` 桥接别名、`data-viewworker-gesture` 和 `viewworker-app: true` 元数据。
-- 部分内部会话投影和旧存储路径仍使用 `viewworker` 名称。GPP 存储位于 `$DSH_HOME/gpp`，并从 `$DSH_HOME/viewworker` 迁移。
+- ViewWorker 只是界面透传层的内部实现名。没有 ViewWorker 插件、公开工具前缀、桥接名称或旧别名。
 
 ## 安装
 
-GPP 以 DSH 插件 bundle 的形式发布，包含 GPP 系统层和 ViewWorker 透传层。通过 DSH 插件管理器从最新 Release 的 tarball 安装：
+GPP 以 DSH 插件 bundle 的形式发布，包含 GPP 系统层和界面透传层。通过 DSH 插件管理器从最新 Release 的 tarball 安装：
 
 ```sh
 dsh plugin add https://github.com/fotianmoyin/dsh-gpp/releases/latest/download/gpp.tgz
@@ -31,7 +29,7 @@ GPP 在界面透传层之上增加了三个系统级工具：
 
 ### `gpp_start`
 
-启动 GPP 并渲染带应用图标的操作系统风格主屏。它会发现当前工作区中包含 `gpp-app: true` 元数据的 Markdown 文档，也会发现 GPP 内置的应用（旧标志 `viewworker-app: true` 仍可识别）。主屏会列出本包内置的调查问卷和 AI 画板，以及工作区中发现的所有应用。每个应用磁贴会显示元数据中的图标、标题和颜色。
+启动 GPP 并渲染带应用图标的操作系统风格主屏。它会发现当前工作区中包含 `gpp-app: true` 元数据的 Markdown 文档，也会发现 GPP 内置的应用。主屏会列出本包内置的调查问卷和 AI 画板，以及工作区中发现的所有应用。每个应用磁贴会显示元数据中的图标、标题和颜色。
 
 ### `gpp_list_apps`
 
@@ -49,7 +47,7 @@ GPP 主屏资源位于 [system/gpp-home.md](system/gpp-home.md)。应用元数�
 
 ## 界面透传工具（GPP 名称）
 
-界面透传工具使用 GPP 的 `gpp_*` 名称。ViewWorker 仍是内部透传实现名；旧名 `viewworker_*` 继续注册为已弃用的兼容别名，因此现有技能、文档和会话仍可继续调用它们。
+界面透传工具使用 GPP 的 `gpp_*` 名称。没有 ViewWorker 工具别名。
 
 ### `gpp_render`
 
@@ -70,7 +68,7 @@ GPP 主屏资源位于 [system/gpp-home.md](system/gpp-home.md)。应用元数�
 - `view_id`：可选，要更新的现有视图。省略则创建新界面。
 - `replacements`：可选 JSON 值，键对应基线中的运行数据标记。标记以 `/*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/` 包裹当前默认值；提供的键会替换对应值，省略的键保留默认值，未知键会被拒绝。
 
-对于 Markdown 文档，该工具读取 `<!-- gpp-runtime-html:start -->` 和 `<!-- gpp-runtime-html:end -->` 标记之间的内容块。如果文档没有这些标记，也可以改为恰好包含一个 `html` 代码块。这是“启动xxx应用”的快速路径：模型定位文档、读取需求和运行数据，然后只传入路径和一个小型 `replacements` 对象。它不会重新生成界面 HTML，而这通常是新环境首次启动较慢的原因。渲染、存储、投影、自动打开和交互捕获与 `gpp_render` 完全相同。带有 `gpp-app: true`（旧标志 `viewworker-app: true` 仍可识别）的 Markdown 文档会把 GPP 应用元数据带入视图，因此通过该路径启动的应用也共享同一个 GPP 应用标题栏；带有 `gpp-system: home` 的文档会被标记为 GPP 主屏视图。
+对于 Markdown 文档，该工具读取 `<!-- gpp-runtime-html:start -->` 和 `<!-- gpp-runtime-html:end -->` 标记之间的内容块。如果文档没有这些标记，也可以改为恰好包含一个 `html` 代码块。这是“启动xxx应用”的快速路径：模型定位文档、读取需求和运行数据，然后只传入路径和一个小型 `replacements` 对象。它不会重新生成界面 HTML，而这通常是新环境首次启动较慢的原因。渲染、存储、投影、自动打开和交互捕获与 `gpp_render` 完全相同。带有 `gpp-app: true` 的 Markdown 文档会把 GPP 应用元数据带入视图，因此通过该路径启动的应用也共享同一个 GPP 应用标题栏；带有 `gpp-system: home` 的文档会被标记为 GPP 主屏视图。
 
 ### `gpp_open`
 
@@ -102,7 +100,7 @@ GPP 主屏资源位于 [system/gpp-home.md](system/gpp-home.md)。应用元数�
 - `view_id`：可选的当前视图标识符。只有会话的当前界面才能接收命令。
 - `command`：一个带有非空字符串 `type` 以及可选应用自定义字段的对象。每个命令类型的含义由应用定义。
 
-命令排入实时页面队列后，该调用返回。只有当 HTML 注册了 `window.gpp.onCommand(handler)` 时，页面才会处理该命令；旧的 `window.viewworker.onCommand(handler)` 别名仍可接受。每次尝试都会产生一个自定义 `gpp-command-result` 事件，包含 `data.commandId`、`data.ok`，以及 `data.error`（被拒绝）或 `data.result`（处理函数的返回值）。使用返回的游标继续读取 `gpp_events`，以确认回执并查看命令引起的点击、变更、输入或自定义事件。没有命令处理器的页面会返回 `ok:false`；如果没有成功回执，Agent 不得声称操作已成功。
+命令排入实时页面队列后，该调用返回。只有当 HTML 注册了 `window.gpp.onCommand(handler)` 时，页面才会处理该命令。每次尝试都会产生一个自定义 `gpp-command-result` 事件，包含 `data.commandId`、`data.ok`，以及 `data.error`（被拒绝）或 `data.result`（处理函数的返回值）。使用返回的游标继续读取 `gpp_events`，以确认回执并查看命令引起的点击、变更、输入或自定义事件。没有命令处理器的页面会返回 `ok:false`；如果没有成功回执，Agent 不得声称操作已成功。
 
 例如，页面可以注册一个复用其正常 UI 行为的处理函数：
 
@@ -152,13 +150,13 @@ app-order: 10
 
 生成的页面会加载到带有 `sandbox="allow-scripts allow-forms"` 的 iframe 中。它无法读取 DSH 页面、其存储或其已认证的 API 响应。浏览器存储（`localStorage`、`sessionStorage`、cookie）、`alert`/`confirm`/`prompt`、弹窗、下载和顶层导航均不可用。页面是自包含的：相对资源 URL 会相对于 DSH 页面而不是生成的文档解析，因此外部资源应使用绝对 URL 或 data URL。
 
-注入的桥提供 `window.gpp.emit(name, data)` 用于应用级事件；`window.viewworker.emit` 继续作为现有生成页面的兼容别名。这些事件会以 `type: "custom"`、给定名称和受限 JSON 值到达 Agent。自动事件使用这些类型：`click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture` 和 `custom`。密码字段的值会被脱敏。输入值会被截断，输入事件按字段防抖，滚动事件会被节流。在点击、变更、焦点、提交、页面隐藏或自定义事件之前，会先刷新待处理的输入，以保持记录的事件顺序可读。只在响应用户操作或一次性主动提示时调用 `emit`；在每次加载或更新时调用可能让自动唤醒触发一次渲染，而渲染又发出事件，从而形成循环。由于焦点和滚动也会被捕获，自动聚焦输入框或滚动页面本身也可能唤醒 Agent。
+注入的桥提供 `window.gpp.emit(name, data)` 用于应用级事件。这些事件会以 `type: "custom"`、给定名称和受限 JSON 值到达 Agent。自动事件使用这些类型：`click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture` 和 `custom`。密码字段的值会被脱敏。输入值会被截断，输入事件按字段防抖，滚动事件会被节流。在点击、变更、焦点、提交、页面隐藏或自定义事件之前，会先刷新待处理的输入，以保持记录的事件顺序可读。只在响应用户操作或一次性主动提示时调用 `emit`；在每次加载或更新时调用可能让自动唤醒触发一次渲染，而渲染又发出事件，从而形成循环。由于焦点和滚动也会被捕获，自动聚焦输入框或滚动页面本身也可能唤醒 Agent。
 
-桥还提供 `window.gpp.onCommand(handler)`，让页面接受由 `gpp_command` 发送的结构化命令；`window.viewworker.onCommand` 仍然是兼容别名。处理函数在沙箱页面中同步运行，接收命令对象。其返回值会成为 `gpp-command-result` 事件中的 `data.result`；抛出的错误会变成 `ok:false`，错误消息位于 `data.error`。再次注册处理函数会替换之前的处理函数。桥在页面生命周期内会忽略同一命令 id 的重复投递。发送给其他视图或超过时效窗口的命令会被忽略。需要聊天驱动操作的应用应校验命令，复用正常的 UI 状态转换和校验，并返回一个小型可 JSON 序列化的摘要。处理函数不得在页面加载时发送应用级事件。
+桥还提供 `window.gpp.onCommand(handler)`，让页面接受由 `gpp_command` 发送的结构化命令。处理函数在沙箱页面中同步运行，接收命令对象。其返回值会成为 `gpp-command-result` 事件中的 `data.result`；抛出的错误会变成 `ok:false`，错误消息位于 `data.error`。再次注册处理函数会替换之前的处理函数。桥在页面生命周期内会忽略同一命令 id 的重复投递。发送给其他视图或超过时效窗口的命令会被忽略。需要聊天驱动操作的应用应校验命令，复用正常的 UI 状态转换和校验，并返回一个小型可 JSON 序列化的摘要。处理函数不得在页面加载时发送应用级事件。
 
 点击事件包含元素本地坐标（`localX`、`localY`）和目标显示尺寸；当目标是 canvas 时，还包含 canvas 固有尺寸。这样 Agent 可以把点击映射到它生成的界面上。
 
-当主指针在 `canvas`、`svg` 或带有 `data-gpp-gesture` 属性的元素上按下时，指针拖动会变成 `gesture` 事件；旧的 `data-viewworker-gesture` 属性仍可识别。桥最多以 80 个点采样路径，坐标相对于该表面，并报告目标显示尺寸、canvas 固有尺寸、路径边界、指针类型和持续时间。手势在指针释放或取消时发出。它不会阻止页面自己的指针处理函数运行，也不会记录未按下时的悬停。对于由普通元素构建的视觉交互表面，请在其容器上添加 `data-gpp-gesture`，这样圈选、拖动和选择手势会带有可解释的路径。页面自己的 `window.gpp.emit` 事件仍然是提供语义标签、颜色和值的地方。
+当主指针在 `canvas`、`svg` 或带有 `data-gpp-gesture` 属性的元素上按下时，指针拖动会变成 `gesture` 事件。桥最多以 80 个点采样路径，坐标相对于该表面，并报告目标显示尺寸、canvas 固有尺寸、路径边界、指针类型和持续时间。手势在指针释放或取消时发出。它不会阻止页面自己的指针处理函数运行，也不会记录未按下时的悬停。对于由普通元素构建的视觉交互表面，请在其容器上添加 `data-gpp-gesture`，这样圈选、拖动和选择手势会带有可解释的路径。页面自己的 `window.gpp.emit` 事件仍然是提供语义标签、颜色和值的地方。
 
 界面透传层报告交互几何信息，而不是截图或 canvas 像素。由于界面是 Agent 生成的，Agent 可以把本地坐标映射到它创建的元素上。如果页面需要让 Agent 知道几何信息之外的值，还应通过 `window.gpp.emit` 发送这些值。
 
@@ -169,7 +167,7 @@ app-order: 10
 - `meta.json`：标题、所属会话、HTML、时间戳，以及可选的 GPP 应用或主屏元数据。
 - `events.jsonl`：每行一个记录的事件。
 
-GPP 迁移后的首次启动中，Host 会把 `$DSH_HOME/viewworker` 复制到 `$DSH_HOME/gpp`，不会覆盖新位置已存在的文件，并在那里写入 `.gpp-storage-migrated`。旧目录保留在原处作为可恢复备份。这会把视图历史以及问卷答卷等应用数据一并复制到 GPP 存储根目录。
+GPP 的视图和应用数据存储在 `$DSH_HOME/gpp/` 下。
 
 当前界面由 `viewworker` 会话投影承载，因此页面刷新或 Host 重启后 GPP 标签页和打开器仍然存在，无需重放 HTML。第二个投影 `viewworkerControl` 传递一次性的打开/关闭请求；客户端按命令 id 每个命令只应用一次，并忽略过期请求。`viewworkerCommand` 投影通过 `postMessage` 把 `gpp_command` 发送的一次性结构化命令投递到已挂载的实时页面；它绝不会重新加载 iframe。界面本身在标签页挂载时从 Host 获取。标签页头部的交互计数在视图加载时以及每批事件被接受后从 Host 读取；界面打开器只显示标题。单个视图最多接受 10000 个事件和 2 MiB 的 HTML。当浏览器无法连接 Host 时，事件批次会重试。
 

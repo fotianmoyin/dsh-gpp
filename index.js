@@ -1,5 +1,5 @@
 /**
- * ViewWorker Host half: render agent-authored interfaces and capture the user's
+ * GPP Host half: render agent-authored interfaces and capture the user's
  * interaction event stream. The browser half draws each view in a sandboxed
  * iframe and posts batched events back through authenticated Fetch routes.
  */
@@ -23,18 +23,14 @@ const CONTROL_PROJECTION_KEY = 'viewworkerControl'
 const CONTROL_META_KIND = 'viewworker-control'
 const COMMAND_PROJECTION_KEY = 'viewworkerCommand'
 const COMMAND_META_KIND = 'viewworker-command'
-const VIEW_TOOL_NAMES = new Set([
-  'gpp_render', 'gpp_render_app', 'gpp_open', 'gpp_start', 'gpp_open_app',
-  'viewworker_render', 'viewworker_render_app', 'viewworker_open',
-])
-const CONTROL_TOOL_NAMES = new Set(['gpp_open', 'gpp_close', 'viewworker_open', 'viewworker_close'])
-const COMMAND_TOOL_NAMES = new Set(['gpp_command', 'viewworker_command'])
+const VIEW_TOOL_NAMES = new Set(['gpp_render', 'gpp_render_app', 'gpp_open', 'gpp_start', 'gpp_open_app'])
+const CONTROL_TOOL_NAMES = new Set(['gpp_open', 'gpp_close'])
+const COMMAND_TOOL_NAMES = new Set(['gpp_command'])
 const VIEW_ID = /^vw_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RUNTIME_HTML_MARKERS = [
   ['<!-- gpp-runtime-html:start -->', '<!-- gpp-runtime-html:end -->'],
-  ['<!-- viewworker-runtime-html:start -->', '<!-- viewworker-runtime-html:end -->'],
 ]
-const DATA_MARKER_SOURCE = String.raw`\/\*__(VIEWWORKER|GPP)_DATA_START__:([A-Za-z0-9_-]+)\*\/([\s\S]*?)\/\*__\1_DATA_END__:\2\*\/`
+const DATA_MARKER_SOURCE = String.raw`\/\*__GPP_DATA_START__:([A-Za-z0-9_-]+)\*\/([\s\S]*?)\/\*__GPP_DATA_END__:\1\*\/`
 
 const MAX_TITLE_CHARS = 120
 const MAX_HTML_BYTES = 2 * 1024 * 1024
@@ -64,7 +60,7 @@ const MAX_REMEMBERED_BATCHES = 32
 const APP_SKILL_NAME = 'gpp-apps'
 const APP_SKILL_CONTENT = `# 启动 GPP 与 GPP 应用
 
-GPP 是系统层，每个 GPP 应用文档都是一份可执行任务清单。用户要求启动 GPP、进入 GPP 主屏，或启动、执行、运行、打开一个 GPP 应用时，按本技能操作。底层通过 ViewWorker 透传界面与交互。
+GPP 是系统层，每个 GPP 应用文档都是一份可执行任务清单。用户要求启动 GPP、进入 GPP 主屏，或启动、执行、运行、打开一个 GPP 应用时，按本技能操作。底层通过 GPP 界面透传层渲染界面与交互。
 
 ## 启动 GPP
 
@@ -79,13 +75,13 @@ GPP 是系统层，每个 GPP 应用文档都是一份可执行任务清单。�
 - gpp_list_apps 会给出应用元数据、文档路径和来源。每个应用文档就是该应用的可执行任务清单；打开前读取它的“快速启动”“操作与行为”“数据契约”等内容。
 - 如果应用有持久化运行数据，读取指定数据目录；未指定时默认使用 $DSH_HOME/gpp/app-data/<app-id>/。把读到的数据按文档要求转换成 replacements，传入 gpp_open_app；没有数据时使用文档默认值。
 - 如果文档包含可运行基线 HTML，由 gpp_open_app 直接读取，不要重新生成、改写或手工复制整份 HTML。没有可运行基线的普通页面才使用 gpp_render，并按需求编写自包含 HTML。
-- 应用文档的 YAML 元数据包含 gpp-app: true（旧文档的 viewworker-app: true 仍可识别）、app-id、app-name、app-title、app-version、app-icon、app-color、app-summary。主屏用图标、名称和颜色展示应用。
+- 应用文档的 YAML 元数据包含 gpp-app: true、app-id、app-name、app-title、app-version、app-icon、app-color、app-summary。主屏用图标、名称和颜色展示应用。
 - 已保存的 vw_... 视图 ID 只属于原会话和环境；分享来的文档不能直接假定其中的旧视图存在。没有匹配到应用或匹配到多个同名应用时，向用户确认应用文档路径。
 - 如果用户只说“打开”一个已有 GPP 应用，并且该应用的当前视图属于当前会话，可以用 gpp_open 复用；否则用 gpp_open_app 重新打开。
 
 ## 处理页面
 
-- 界面交互由 ViewWorker 自动采集并唤醒本会话；需要完整轨迹时调用 gpp_events。主屏默认通过当前会话的 GPP 标签页显示。
+- 界面交互由 GPP 界面层自动采集并唤醒本会话；需要完整轨迹时调用 gpp_events。主屏默认通过当前会话的 GPP 标签页显示。
 - 按应用文档的“操作与行为”处理事件；只有确实需要更新画面时才重绘。不要因为普通输入、焦点、点击或滚动事件重绘，除非文档要求。
 - 如果只需要更新应用运行数据（例如问卷提交后回到首页），使用同一个 view_id 再次调用 gpp_open_app 并传入更新后的 replacements；不要重新生成 HTML。只有确实要改变界面本身时，才使用 gpp_render 或修改文档中的基线。
 - 页面加载时不能主动发送应用级事件；只有文档约定的合法交互才触发保存或重绘。
@@ -100,7 +96,7 @@ GPP 是系统层，每个 GPP 应用文档都是一份可执行任务清单。�
 ## 在聊天中操作界面
 
 - 用户在聊天里要求操作当前界面（例如“选2”“下一题”“提交”）时，这是明确的操作指令，应把意图转换为当前页面支持的命令，用 gpp_command 发给实时页面；不要重绘或重置页面。
-- 先查看应用文档的命令约定与当前状态。命令对象必须带 type；命令处理器由页面通过 window.gpp.onCommand(handler) 注册（旧页面使用 window.viewworker.onCommand 别名），只有已注册且接受该命令的页面才会改变。
+- 先查看应用文档的命令约定与当前状态。命令对象必须带 type；命令处理器由页面通过 window.gpp.onCommand(handler) 注册，只有已注册且接受该命令的页面才会改变。
 - 发送后调用 gpp_events 查看新的交互事件和 gpp-command-result（data.ok、data.error、data.result）。只有收到成功回执才告诉用户操作已完成；没有回执或 ok:false 时说明页面不支持或拒绝了该命令，不得声称已生效。
 - 如果页面没有命令处理器，不要为了执行聊天操作而擅自重绘页面破坏现有状态；除非用户要求修改页面，否则说明该页面尚不支持聊天操作。
 - 完成后向用户说明应用已启动。`
@@ -412,7 +408,7 @@ const BRIDGE_SCRIPT = String.raw`
     while (node && node.nodeType === 1) {
       var tag = String(node.tagName || '').toLowerCase()
       if (tag === 'canvas' || tag === 'svg') return node
-      if (typeof node.hasAttribute === 'function' && (node.hasAttribute('data-gpp-gesture') || node.hasAttribute('data-gpp-gesture'))) return node
+      if (typeof node.hasAttribute === 'function' && node.hasAttribute('data-gpp-gesture')) return node
       node = node.parentElement
     }
     return null
@@ -532,7 +528,7 @@ const BRIDGE_SCRIPT = String.raw`
   var commandHandler = null
   var handledCommandIds = {}
 
-  window.viewworker = {
+  window.gpp = {
     emit: function (name, data) {
       flushPendingInputs()
       var event = { type: 'custom', name: clip(name || 'event', 100), ts: now() }
@@ -548,9 +544,6 @@ const BRIDGE_SCRIPT = String.raw`
       commandHandler = typeof handler === 'function' ? handler : null
     }
   }
-  // GPP is the system layer; ViewWorker remains the interface transport and its
-  // bridge name stays available for older generated pages.
-  window.gpp = window.viewworker
 
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent) return
@@ -596,61 +589,6 @@ function dshHome() {
 
 function dataRoot() {
   return path.join(dshHome(), 'gpp')
-}
-
-const STORAGE_MIGRATION_MARKER = '.gpp-storage-migrated'
-
-/**
- * Copy a legacy tree into the new GPP storage root without overwriting files
- * that already exist there. The old ViewWorker tree is intentionally left in
- * place as a recoverable backup.
- */
-async function copyTreeMissing(source, destination) {
-  await fs.mkdir(destination, { recursive: true })
-  const entries = await fs.readdir(source, { withFileTypes: true })
-  for (const entry of entries) {
-    const from = path.join(source, entry.name)
-    const to = path.join(destination, entry.name)
-    if (entry.isDirectory()) {
-      await copyTreeMissing(from, to)
-      continue
-    }
-    if (!entry.isFile()) continue
-    try {
-      await fs.stat(to)
-      continue
-    } catch (error) {
-      if (!error || error.code !== 'ENOENT') throw error
-    }
-    await fs.copyFile(from, to)
-  }
-}
-
-async function migrateLegacyStorage(ctx) {
-  const home = dshHome()
-  const legacyRoot = path.join(home, 'viewworker')
-  const gppRoot = path.join(home, 'gpp')
-  try {
-    let legacyStats
-    try {
-      legacyStats = await fs.stat(legacyRoot)
-    } catch (error) {
-      if (error && error.code === 'ENOENT') return
-      throw error
-    }
-    if (!legacyStats.isDirectory()) return
-    const marker = path.join(gppRoot, STORAGE_MIGRATION_MARKER)
-    try {
-      await fs.access(marker)
-      return
-    } catch (error) {
-      if (!error || error.code !== 'ENOENT') throw error
-    }
-    await copyTreeMissing(legacyRoot, gppRoot)
-    await fs.writeFile(marker, `Copied from ${legacyRoot} at ${new Date().toISOString()}\n`, 'utf8')
-  } catch (error) {
-    ctx.logger?.warn?.(`GPP: could not migrate legacy ViewWorker storage from "${legacyRoot}": ${error instanceof Error ? error.message : String(error)}`)
-  }
 }
 
 function isRecord(value) {
@@ -758,7 +696,7 @@ function buildWakeMessage(view, pending) {
     + 'Interactions (oldest to newest; the most recent entries are kept when the list is long):\n'
   const hasGesture = pending.some(event => event.type === 'gesture')
   const isActionRequest = launchRequests.length > 0 || returnHomeRequests.length > 0
-  const footerBase = `\n\nGPP keeps the complete trace through ViewWorker. Call gpp_events with view_id "${view.viewId}" and after 0 to inspect or replay all stored interactions.`
+  const footerBase = `\n\nGPP keeps the complete trace through its interface layer. Call gpp_events with view_id "${view.viewId}" and after 0 to inspect or replay all stored interactions.`
     + (isActionRequest ? '' : ' Use gpp_render with this view_id if the interface should change in response.')
     + (hasGesture ? '\nGesture rows summarize their target and bounds; the full sampled point path is stored. Call gpp_events to read it.' : '')
   const lineBudget = Math.max(0, WAKE_MAX_CHARS - header.length - footerBase.length - 200)
@@ -854,14 +792,14 @@ function applyDataReplacements(html, replacements) {
   if (replacements === undefined) return { html, applied: [] }
   if (!isRecord(replacements)) throw new Error('gpp_render_app: replacements must be an object')
   const applied = new Set()
-  const updated = html.replace(new RegExp(DATA_MARKER_SOURCE, 'g'), (match, _family, key) => {
+  const updated = html.replace(new RegExp(DATA_MARKER_SOURCE, 'g'), (match, key) => {
     if (!Object.prototype.hasOwnProperty.call(replacements, key)) return match
     applied.add(key)
     return `/*__GPP_DATA_START__:${key}*/${scriptJson(replacements[key])}/*__GPP_DATA_END__:${key}*/`
   })
   const unknown = Object.keys(replacements).filter(key => !applied.has(key))
   if (unknown.length > 0) {
-    const available = [...html.matchAll(new RegExp(DATA_MARKER_SOURCE, 'g'))].map(match => match[2])
+    const available = [...html.matchAll(new RegExp(DATA_MARKER_SOURCE, 'g'))].map(match => match[1])
     throw new Error(`gpp_render_app: no replacement marker named ${unknown.map(key => `"${key}"`).join(', ')}; available markers: ${available.length > 0 ? available.join(', ') : 'none'}`)
   }
   return { html: updated, applied: [...applied] }
@@ -883,7 +821,6 @@ function appMetadataFromText(filePath, markdown, source) {
   const fields = parseFrontMatter(markdown)
   if (fields === null) return null
   const appFlag = String(fields['gpp-app'] ?? '').toLowerCase() === 'true'
-    || String(fields['viewworker-app'] ?? '').toLowerCase() === 'true'
   if (!appFlag) return null
   if (typeof fields['gpp-system'] === 'string' && fields['gpp-system'].trim() !== '') return null
   const baseName = path.basename(filePath)
@@ -2064,7 +2001,7 @@ function registerViewWorker(ctx) {
         replacements: {
           type: 'object',
           additionalProperties: true,
-          description: 'JSON values keyed by baseline data markers. A marker wraps its current value as /*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/. The legacy __VIEWWORKER_DATA_* markers are still accepted. Provided keys replace the value between the markers; omitted keys keep their defaults. Unknown keys are rejected.',
+          description: 'JSON values keyed by baseline data markers. A marker wraps its current value as /*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/. Provided keys replace the value between the markers; omitted keys keep their defaults. Unknown keys are rejected.',
         },
       },
       required: ['path'],
@@ -2084,7 +2021,7 @@ function registerViewWorker(ctx) {
 
   const gppListAppsTool = {
     name: 'gpp_list_apps',
-    description: 'List the GPP applications discovered for the current session. GPP apps are executable task-list documents, and the same list is shown as icons on the GPP home screen. Discovery covers Markdown documents with gpp-app: true (or legacy viewworker-app: true) in the current workspace plus apps bundled with GPP; the GPP home itself is not listed. Each result includes the app id, metadata, document path, and source so the agent can resolve names and read an app for its runtime-data contract.',
+    description: 'List the GPP applications discovered for the current session. GPP apps are executable task-list documents, and the same list is shown as icons on the GPP home screen. Discovery covers Markdown documents with gpp-app: true in the current workspace plus apps bundled with GPP; the GPP home itself is not listed. Each result includes the app id, metadata, document path, and source so the agent can resolve names and read an app for its runtime-data contract.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -2111,7 +2048,7 @@ function registerViewWorker(ctx) {
 
   const gppStartTool = {
     name: 'gpp_start',
-    description: 'Start the GPP system and open its OS-style home screen. GPP discovers GPP applications in the current workspace and its bundled apps, then renders the GPP launcher with app icons. Use this when the user says “启动GPP”, “打开GPP”, “进入GPP”, or “回到GPP主屏”. The home screen lists each application as an icon; clicking an icon emits a gpp-open-app custom event, and the AI can also open an app directly with gpp_open_app. This renders through the ViewWorker transport into the session\'s current interface.',
+    description: 'Start the GPP system and open its OS-style home screen. GPP discovers GPP applications in the current workspace and its bundled apps, then renders the GPP launcher with app icons. Use this when the user says “启动GPP”, “打开GPP”, “进入GPP”, or “回到GPP主屏”. The home screen lists each application as an icon; clicking an icon emits a gpp-open-app custom event, and the AI can also open an app directly with gpp_open_app. This renders through the GPP interface layer into the session\'s current interface.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -2157,7 +2094,7 @@ function registerViewWorker(ctx) {
 
   const gppOpenAppTool = {
     name: 'gpp_open_app',
-    description: 'Open a GPP app by its app id, name, title, or document filename. GPP apps are executable task-list documents; this resolves the app from the current workspace or the bundled apps and renders its embedded runnable baseline through the ViewWorker transport. Pass runtime data through replacements when the app has persisted data, using the data markers described in the app document. This is the system-level way to launch an app from an icon click or an AI request.',
+    description: 'Open a GPP app by its app id, name, title, or document filename. GPP apps are executable task-list documents; this resolves the app from the current workspace or the bundled apps and renders its embedded runnable baseline through the GPP interface layer. Pass runtime data through replacements when the app has persisted data, using the data markers described in the app document. This is the system-level way to launch an app from an icon click or an AI request.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -2418,21 +2355,6 @@ function registerViewWorker(ctx) {
     },
   }
 
-  function legacyAlias(tool, name, replacement) {
-    return {
-      ...tool,
-      name,
-      description: `Deprecated compatibility alias for ${replacement}. Use ${replacement} for new work.`,
-    }
-  }
-
-  const legacyRenderTool = legacyAlias(renderTool, 'viewworker_render', 'gpp_render')
-  const legacyRenderAppTool = legacyAlias(renderAppTool, 'viewworker_render_app', 'gpp_render_app')
-  const legacyEventsTool = legacyAlias(eventsTool, 'viewworker_events', 'gpp_events')
-  const legacyOpenTool = legacyAlias(openTool, 'viewworker_open', 'gpp_open')
-  const legacyCloseTool = legacyAlias(closeTool, 'viewworker_close', 'gpp_close')
-  const legacyCommandTool = legacyAlias(commandTool, 'viewworker_command', 'gpp_command')
-
   ctx.effect(() => () => {
     lifetime.abort()
     wakeAllCancel()
@@ -2453,12 +2375,6 @@ function registerViewWorker(ctx) {
   ctx.effect(() => ctx.tools.register(openTool), 'viewworker: open tool')
   ctx.effect(() => ctx.tools.register(closeTool), 'viewworker: close tool')
   ctx.effect(() => ctx.tools.register(commandTool), 'viewworker: command tool')
-  ctx.effect(() => ctx.tools.register(legacyRenderTool), 'viewworker: legacy render tool alias')
-  ctx.effect(() => ctx.tools.register(legacyRenderAppTool), 'viewworker: legacy render app tool alias')
-  ctx.effect(() => ctx.tools.register(legacyEventsTool), 'viewworker: legacy events tool alias')
-  ctx.effect(() => ctx.tools.register(legacyOpenTool), 'viewworker: legacy open tool alias')
-  ctx.effect(() => ctx.tools.register(legacyCloseTool), 'viewworker: legacy close tool alias')
-  ctx.effect(() => ctx.tools.register(legacyCommandTool), 'viewworker: legacy command tool alias')
 
   ctx.effect(() => ctx.connection.fetch.register({
     path: VIEW_PATH,
@@ -2565,7 +2481,6 @@ function registerViewWorker(ctx) {
 }
 
 export async function apply(ctx) {
-  await migrateLegacyStorage(ctx)
   registerViewWorker(ctx)
   ctx.effect(() => ctx.skills.register(APP_SKILL), 'gpp: application skill')
   await ctx.sessionProjections.register(makeProjectionDefinition())

@@ -1263,7 +1263,7 @@ app-order: 20
     }
 
     function emitArtworkNew() {
-      var bridge = window.gpp || window.viewworker;
+      var bridge = window.gpp;
       if (!bridge || typeof bridge.emit !== 'function') return;
       bridge.emit('artwork-new', { artworkCount: 0, canvas: { width: VIEW_W, height: VIEW_H } });
     }
@@ -1291,7 +1291,7 @@ app-order: 20
         setStatus('画布为空，暂无可保存的图片');
         return { message: '画布为空，暂无可保存的图片', state: boardSummary() };
       }
-      var bridge = window.gpp || window.viewworker;
+      var bridge = window.gpp;
       if (!bridge || typeof bridge.emit !== 'function') {
         setStatus('当前环境无法发送保存请求');
         return { message: '当前环境无法发送保存请求', state: boardSummary() };
@@ -1484,7 +1484,7 @@ app-order: 20
     }
 
     function emitView(reason) {
-      var bridge = window.gpp || window.viewworker;
+      var bridge = window.gpp;
       if (!bridge || typeof bridge.emit !== 'function') return;
       bridge.emit('board-view', {
         scale: Math.round(state.view.scale * 1000) / 1000,
@@ -1566,7 +1566,7 @@ app-order: 20
     }
 
     function emitAnnotation(annotation) {
-      var bridge = window.gpp || window.viewworker;
+      var bridge = window.gpp;
       if (!bridge || typeof bridge.emit !== 'function') return;
       bridge.emit('board-annotate', {
         annotationId: annotation.id,
