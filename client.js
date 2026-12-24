@@ -140,10 +140,16 @@ window.__ModuleLoader__.load({
       .vw-tab {
         display: flex;
         flex-direction: column;
-        height: 100%;
+        box-sizing: border-box;
+        height: calc(100% - 28px);
+        margin: 14px;
         min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--dsw-alias-border-l2);
+        border-radius: 30px;
         container-type: inline-size;
         background: var(--dsw-alias-bg-base);
+        box-shadow: 0 22px 60px rgba(0, 0, 0, 0.22);
         color: var(--dsw-alias-label-primary);
         font-size: 13px;
         line-height: 1.4;

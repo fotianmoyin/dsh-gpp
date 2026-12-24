@@ -36,7 +36,7 @@ GPP 在 ViewWorker 透传层之上增加了三个系统级工具：
 
 点击 GPP 主屏上的应用图标会产生带应用 id 的 `gpp-open-app` 自定义事件。自动唤醒通知会将其识别为 GPP 启动器请求，Agent 或 `gpp-apps` 技能会通过调用 `gpp_open_app` 响应。AI 也可以直接用 `gpp_open_app` 启动同一个应用。
 
-打开 GPP 应用时，GPP 标签页会在应用上方显示 GPP 应用标题栏：返回按钮、应用图标和标题、交互次数以及关闭按钮。返回和关闭都会发出 `gpp-return-home` 自定义事件。自动唤醒通知会将其识别为 GPP 返回主屏请求，Agent 会调用 `gpp_start`，并在事件带有 `homeViewId` 时传入它，以复用已保存的 GPP 主屏。因此关闭应用会回到 GPP 主屏；关闭 DSH 标签页本身仍然是关闭 GPP 界面。该标题栏由视图的 GPP 元数据驱动，主屏本身和通用界面不显示应用标题栏。GPP 主屏还会隐藏标签页内部的通用界面标题栏，只保留外层 GPP 标签页标题；通用非 GPP 界面仍保留紧凑标题栏。
+GPP 标签页内容位于共享的设备化边框内：圆角边框、阴影和内缩边距同时包住 GPP 主屏以及应用标题栏与应用内容，应用被限制在该边框内，而不是铺满整个标签页。打开 GPP 应用时，GPP 标签页会在应用上方显示 GPP 应用标题栏：返回按钮、应用图标和标题、交互次数以及关闭按钮。返回和关闭都会发出 `gpp-return-home` 自定义事件。自动唤醒通知会将其识别为 GPP 返回主屏请求，Agent 会调用 `gpp_start`，并在事件带有 `homeViewId` 时传入它，以复用已保存的 GPP 主屏。因此关闭应用会回到 GPP 主屏；关闭 DSH 标签页本身仍然是关闭 GPP 界面。该标题栏由视图的 GPP 元数据驱动，主屏本身和通用界面不显示应用标题栏。GPP 主屏还会隐藏标签页内部的通用界面标题栏，只保留外层 GPP 标签页标题；通用非 GPP 界面仍保留紧凑标题栏。
 
 GPP 主屏资源位于 [system/gpp-home.md](system/gpp-home.md)。应用元数据支持 `gpp-app: true`、`app-id`、`app-name`、`app-title`、`app-version`、`app-icon`、`app-color`、`app-summary` 和 `app-order`。
 
