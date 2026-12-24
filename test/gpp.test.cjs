@@ -115,6 +115,13 @@ app-order: 5
   const migratedEvents = await tools.get('gpp_events').execute({ view_id: legacyViewId, after: 0 }, execFor('session-test'))
   assert.equal(migratedEvents.total, 1, 'migrated views are readable through GPP tools')
 
+  const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  assert.equal(packageJson.name, 'dsh-gpp')
+  assert.equal(packageJson.version, '2.0.0')
+  assert.equal(mod.name, 'gpp')
+  assert.match(fs.readFileSync(path.join(root, 'client.js'), 'utf8'), /id: 'dsh-gpp'/)
+  assert.match(fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8'), /name: 'dsh-gpp'/)
+
   for (const name of [
     'gpp_render', 'gpp_render_app', 'gpp_list_apps', 'gpp_start', 'gpp_open_app',
     'gpp_events', 'gpp_open', 'gpp_close', 'gpp_command',

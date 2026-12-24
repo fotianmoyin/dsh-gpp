@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const name = 'viewworker'
+export const name = 'gpp'
 export const inject = ['tools', 'skills', 'connection', 'sessionProjections', 'agents', 'workingDirectory']
 
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))

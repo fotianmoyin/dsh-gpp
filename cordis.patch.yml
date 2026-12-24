@@ -1,4 +1,4 @@
 - insert:
-    - id: viewworker
-      name: '@local/viewworker'
+    - id: gpp
+      name: 'dsh-gpp'
       config: {}

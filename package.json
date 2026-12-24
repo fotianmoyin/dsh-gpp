@@ -1,5 +1,5 @@
 {
-  "name": "@local/viewworker",
+  "name": "dsh-gpp",
   "version": "2.0.0",
   "description": "GPP (Genuine People Personalities) is an AI-based application system: start an OS-style home screen, launch app task-list documents from icons or chat, and capture interactions through the ViewWorker interface transport.",
   "license": "MIT",

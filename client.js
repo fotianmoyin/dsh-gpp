@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/viewworker',
+  id: 'dsh-gpp',
   factory(require) {
     const React = require('react')
     const h = React.createElement
