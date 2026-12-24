@@ -158,6 +158,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.4')
+  assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.4')
 
   const home = await callTool('gpp_start', {})
   assert.equal(home.title, 'GPP')
@@ -208,6 +209,16 @@ app-order: 5
   assert.notEqual(survey.viewId, home.viewId)
   assert.equal(survey.updated, false)
   assert.match(readView(survey.viewId).html, /客户满意度调查/)
+  const surveyHtml = readView(survey.viewId).html
+  assert.match(surveyHtml, /id="surveyGrid"/)
+  assert.match(surveyHtml, /调查模板/)
+  assert.match(surveyHtml, /产品体验反馈/)
+  assert.match(surveyHtml, /员工满意度调查/)
+  assert.match(surveyHtml, /活动反馈调查/)
+  assert.match(surveyHtml, /客户服务回访/)
+  assert.match(surveyHtml, /survey-card/)
+  assert.match(surveyHtml, /startNewSurvey/)
+  assert.match(surveyHtml, /start-new/)
   let surveyMeta = readView(survey.viewId).gpp
   assert.equal(surveyMeta.kind, 'app')
   assert.equal(surveyMeta.appId, 'survey-app')

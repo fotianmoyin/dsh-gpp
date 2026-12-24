@@ -3,19 +3,19 @@ gpp-app: true
 app-id: survey-app
 app-name: 调查问卷应用
 app-title: 调查问卷
-app-version: "1.3"
+app-version: "1.4"
 app-icon: "📋"
 app-color: "#2f6fed"
-app-summary: "10 题客户满意度问卷，支持跳过、补答和历史答卷"
+app-summary: "5 种调查模板，支持跳过、补答和历史答卷"
 app-order: 10
 ---
 
 # 调查问卷应用
 
 > 应用 ID：survey-app
-> 文档版本：1.3
+> 文档版本：1.4
 > 保存时间：2026-12-23
-> 更新时间：2026-12-23
+> 更新时间：2026-12-24
 > 界面标题：调查问卷
 > 保存时基线视图：无（首次执行时创建）
 > 首次执行视图：vw_569a4272-9ce1-4302-9670-905cb403f11a
@@ -23,38 +23,50 @@ app-order: 10
 ## 0. 快速启动
 
 - 启动或执行本应用时，使用 `gpp_open_app`（app 传应用名、标题、ID 或文件名）读取本文档末尾内嵌的可运行基线 HTML；底层的 `gpp_render_app` 仍可使用。不要重新生成或手工复制整份 HTML 到工具参数中。
-- 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/gpp/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。
+- 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/gpp/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。5 种调查模板随基线提供，不需要注入。
 - 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `gpp_open_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
-- 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。
+- 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。首页的“开始填写”按钮会按所选调查直接进入答题页；聊天中的 `start-new` 可用可选 `surveyId` 选择调查。
 - 用户可以在聊天中要求操作界面。Agent 用 `gpp_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.gpp.onCommand` 处理（旧页面使用 `window.viewworker` 别名），并以 `gpp-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
 
 ## 1. 应用目标
 
-- 创建一个客户调查问卷应用，用于向客户提出一组固定问题并收集答卷。
+- 创建一个多模板调查问卷应用，内置客户满意度、产品体验、员工满意度、活动反馈和客户服务回访 5 种调查，用于收集不同类型的反馈。
+- 首页以卡片形式展示调查模板和已保存答卷，方便选择要填写的调查。
 - 答题页面每次只显示一个题目，避免一次性构建全部题目的界面；这样初始加载和切换题目更轻量。
 - 用户可以暂时跳过当前题目，先回答后面的题目，之后再补答。
 - 最终提交前必须完成全部题目；所有未作答题都补答完后，才能进入独立的提交确认页面。
 - 每份成功提交的答卷保存为一个独立的 JSON 文件。
-- 每次执行应用时，可以查看已经保存的答卷，也可以开始一份新的答卷。
+- 每次执行应用时，可以查看已经保存的答卷，也可以从首页选择任意一种调查开始新的答卷。
 - 页面必须通过 GPP 展示；页面本身不能直接读写磁盘，持久化由 agent 完成。
 
 ## 2. 当前基线（初始状态）
 
 - 应用启动后默认进入**首页**。
-- 首页展示当前已保存的全部答卷，以及“开始新的答卷”入口。
-- 首页从持久化数据目录读取答卷；如果目录不存在或没有答卷文件，就显示空状态。
-- 当前问卷为“客户满意度调查”，共有 10 道题；题目定义见第 3 节。
-- 初始页面只构建首页；不预先创建 10 道题的题目卡片。用户点击“开始新的答卷”后，答题页只构建当前这一道题目。
+- 首页展示 5 种调查模板卡片、当前已保存的全部答卷，以及每张卡片的“开始填写”入口。
+- 首页从持久化数据目录读取答卷；如果目录不存在或没有答卷文件，就显示“已作答问卷”的空状态，调查模板卡片仍然可用。
+- 内置 5 种调查模板，题目定义见第 3 节；首页卡片显示标题、说明、题数和该调查的已保存答卷数量。
+- 初始页面只构建首页；不预先创建所有题目的题目卡片。用户选择某份调查并点击“开始填写”后，答题页只构建该调查的当前题目。
 - 所有题目默认都是必答题。没有已选答案、没有预填值、没有默认选项。
 - 未提交的答题内容只存在于当前页面的内存中，不写入 JSON 文件；未提交的答卷不作为已保存答卷显示。
 - 页面加载时不能主动发送事件。
 
 ## 3. 问卷内容
 
-- 问卷 ID：`customer-satisfaction`
-- 问卷版本：`1`
-- 问卷标题：`客户满意度调查`
-- 问卷说明：`感谢您参与本次调查。共有 10 道题，逐题作答；未作答的题可以先跳过，之后补答；提交前必须完成全部题目。`
+- 应用内置 5 种调查模板；模板定义随可运行基线提供，不通过 `replacements` 注入。
+- 所有调查的题目都是必答题；题目 ID 只在各自调查内唯一。
+- 模板列表：
+
+| surveyId | 版本 | 标题 | 题数 | 图标 | 强调色 | 说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `customer-satisfaction` | 1 | 客户满意度调查 | 10 | 📊 | `#2f6fed` | 10 道题，了解使用情况、总体满意度和继续使用意愿。 |
+| `product-experience` | 1 | 产品体验反馈 | 5 | 🧪 | `#e26d3c` | 了解最常使用的功能、整体体验和改进期望。 |
+| `employee-satisfaction` | 1 | 员工满意度调查 | 6 | 👥 | `#7a5cff` | 了解团队氛围、成长空间和工作体验。 |
+| `event-feedback` | 1 | 活动反馈调查 | 5 | 🎉 | `#0f9d8a` | 收集对活动组织、内容和后续活动的反馈。 |
+| `service-followup` | 1 | 客户服务回访 | 5 | 💬 | `#d9467f` | 回访最近一次客户服务体验和问题解决情况。 |
+
+### 3.1 客户满意度调查（`customer-satisfaction`）
+
+- 说明：10 道题，了解使用情况、总体满意度和继续使用意愿。
 - 题目如下，全部为必答：
 
 | 题目 ID | 题目 | 类型 | 选项 / 范围 |
@@ -70,6 +82,47 @@ app-order: 10
 | q9 | 您未来继续使用或续费的可能性 | single | 非常有可能；比较有可能；不确定；不太可能；非常不可能 |
 | q10 | 其他建议或反馈 | textarea | 多行文本；如无建议可填写“无” |
 
+### 3.2 产品体验反馈（`product-experience`）
+
+| 题目 ID | 题目 | 类型 | 选项 / 范围 |
+| --- | --- | --- | --- |
+| q1 | 你最常使用哪项功能？ | single | AI 画板；调查问卷；文件预览；其他 |
+| q2 | 你对整体使用体验的满意度 | rating | 1-5（1 = 非常不满意，5 = 非常满意） |
+| q3 | 你觉得上手难度如何？ | rating | 1-5（1 = 非常困难，5 = 非常容易） |
+| q4 | 你喜欢哪些方面？（可多选） | multi | 界面设计；功能实用；操作简单；AI 能力；响应速度；稳定性；其他 |
+| q5 | 你希望我们优先改进什么？ | textarea | 多行文本 |
+
+### 3.3 员工满意度调查（`employee-satisfaction`）
+
+| 题目 ID | 题目 | 类型 | 选项 / 范围 |
+| --- | --- | --- | --- |
+| q1 | 你在当前团队工作多久了？ | single | 少于3个月；3-6个月；6-12个月；1年以上 |
+| q2 | 你对团队氛围的满意度 | rating | 1-5（1 = 非常不满意，5 = 非常满意） |
+| q3 | 你对工作与生活平衡的满意度 | rating | 1-5（1 = 非常不满意，5 = 非常满意） |
+| q4 | 你对成长与学习机会的满意度 | rating | 1-5（1 = 非常不满意，5 = 非常满意） |
+| q5 | 哪些因素让你愿意继续留在团队？（可多选） | multi | 团队伙伴；工作内容；成长空间；薪酬福利；公司文化；其他 |
+| q6 | 你对团队或公司的其他建议 | textarea | 多行文本 |
+
+### 3.4 活动反馈调查（`event-feedback`）
+
+| 题目 ID | 题目 | 类型 | 选项 / 范围 |
+| --- | --- | --- | --- |
+| q1 | 你是通过什么渠道了解到本次活动的？ | single | 朋友推荐；社交媒体；官方通知；现场路过；其他 |
+| q2 | 你对活动整体组织的满意度 | rating | 1-5（1 = 非常不满意，5 = 非常满意） |
+| q3 | 你最喜欢活动的哪个环节？（可多选） | multi | 主题分享；互动环节；自由交流；场地氛围；礼品物料 |
+| q4 | 你向朋友推荐这类活动的可能性（0-10） | nps | 0-10 的整数 |
+| q5 | 未来希望增加哪些活动？ | textarea | 多行文本 |
+
+### 3.5 客户服务回访（`service-followup`）
+
+| 题目 ID | 题目 | 类型 | 选项 / 范围 |
+| --- | --- | --- | --- |
+| q1 | 你本次联系客服的问题类型 | single | 使用问题；账号与登录；账单与费用；功能建议；其他 |
+| q2 | 你的问题是否得到解决？ | single | 已解决；部分解决；未解决；还在处理 |
+| q3 | 你对客服响应速度的满意度 | rating | 1-5（1 = 非常不满意，5 = 非常满意） |
+| q4 | 你对客服服务态度的满意度 | rating | 1-5（1 = 非常不满意，5 = 非常满意） |
+| q5 | 还有什么想补充的？ | textarea | 多行文本 |
+
 - 类型含义：
   - `single`：单选，只能选择一个选项。
   - `multi`：多选，至少选择一个选项。
@@ -77,27 +130,37 @@ app-order: 10
   - `nps`：0-10 的整数评分。
   - `textarea`：多行文本，去除首尾空白后不能为空。
 - 页面不能给评分题预选默认分值，否则未作答的题会被误判为已作答。
+- 部分评分题和 NPS 题带 `summaryLabel`，用于首页答卷摘要；摘要最多展示前两个带标签的评分结果。
 
 ## 4. 界面结构
 
-### 4.1 首页 / 已作答问卷列表
+### 4.1 首页 / 调查模板与已作答问卷
 
-- 页面标题：`客户满意度调查`。
-- 显示已保存答卷的总数；列表按提交时间从新到旧排序。
+- 页面标题：`问卷中心`。
+- 顶部显示 `5 种调查 · N 份已保存`。
+- 首页首先以卡片网格展示 5 种调查模板。每张卡片至少显示：
+  - 调查图标和强调色；
+  - 调查标题、说明；
+  - 题目数量；
+  - 该调查已保存的答卷数量；
+  - “开始填写”按钮。
+- 已作答问卷列表按提交时间从新到旧排序。
 - 列表每一项至少显示：
+  - 所属调查标题（如“客户满意度调查”）；
   - 提交时间（按用户本地时间可读显示）；
   - 答卷标识（responseId，可截断显示）；
+  - 评分摘要（有 `summaryLabel` 的评分题，最多两项）；
   - 选项“查看”。
-- 页面提供醒目的“开始新的答卷”按钮；即使已有答卷，也可以随时开始新答卷。
-- 没有已保存答卷时显示空状态，例如“还没有已作答的问卷”，并保留“开始新的答卷”按钮。
+- 没有已保存答卷时，“已作答问卷”区域显示空状态，例如“还没有已作答的问卷”；调查模板卡片仍然可用。
 - 数据文件损坏或无法读取时，跳过该文件并显示非阻断的警告，不影响开始新答卷。
 
 ### 4.2 答题页（一页一题）
 
 - 每次只显示一个题目，不显示全部题目列表，也不使用需要一次性渲染所有题目的题号导航。
+- 顶部显示当前调查的标题和说明。
 - 顶部显示：
   - “← 返回首页”；
-  - 进度文字，例如“第 2 / 10 题 · 已答 4 / 10”，以及对应的进度条。
+  - 进度文字，例如“第 2 / 10 题 · 已答 4 / 10”，以及对应的进度条（题数按当前调查计算）。
 - 页面显示当前题目的题号、题型、必答标记、当前作答状态（已作答 / 未作答）、题目和输入控件。
 - 每道题必须有明确的题目标签和可访问的输入控件：
   - 单选题使用单选按钮；
@@ -114,8 +177,8 @@ app-order: 10
 
 ### 4.3 提交确认页
 
-- 只有全部 10 道题都已作答后，才能进入提交确认页。
-- 页面显示全部 10 道题的题目和最终答案，供用户确认。
+- 只有当前调查的全部题目都已作答后，才能进入提交确认页。
+- 页面显示当前调查的全部题目和最终答案，供用户确认。
 - 顶部和底部提供“返回修改”；返回后回到第 1 题，已填写的答案保留，仍可逐题修改。
 - 提供“提交问卷”按钮；点击时再次校验全部题目。
 - 有题目未作答时不得发送 `survey-submit`，也不得显示提交成功；应返回补答流程。
@@ -124,13 +187,13 @@ app-order: 10
 ### 4.4 答卷查看页
 
 - 从首页的“查看”进入，只读显示一份已保存答卷。
-- 显示提交时间、responseId，以及全部 10 道题的题目和答案。
+- 显示所属调查标题、提交时间、responseId，以及该答卷包含的全部题目和答案。
 - 提供“返回首页”按钮。
 - 已提交的答卷不能编辑或再次提交。
 
 ### 4.5 视觉与无障碍
 
-- 使用卡片式浅色/暗色页面风格，内容区域最大宽度适合阅读，移动端可正常滚动。
+- 使用卡片式浅色/暗色页面风格，调查模板卡片在首页形成清晰的网格；内容区域最大宽度适合阅读，移动端可正常滚动。
 - 页面不得依赖外部资源，必须完全自包含并适配 GPP 沙箱。
 - 所有输入控件都要有 label；单选/多选组应有分组含义；进度和校验错误使用可被辅助技术读取的状态文本。
 - 切换题目后，页面回到顶部。返回首页或放弃当前答卷时，如果已有未提交内容，必须使用页面内确认层，不能使用浏览器原生 `confirm`。
@@ -139,7 +202,7 @@ app-order: 10
 
 ### 5.1 开始新答卷
 
-- 首页点击“开始新的答卷”后，进入空白答卷的第 1 题。
+- 用户点击某张调查卡片的“开始填写”后，进入该调查空白答卷的第 1 题；聊天中可用 `start-new` 的 `surveyId` 指定调查，未指定时默认开始客户满意度调查。
 - 新答卷不预填任何答案，所有题目标记为未作答。
 - 页面进入答题模式后，不自动触发提交或保存事件。
 
@@ -167,10 +230,10 @@ app-order: 10
 
 ### 5.4 提交确认与提交
 
-1. 用户点击“查看并提交”进入提交确认页；进入前必须满足全部 10 题已作答。
-2. 提交确认页构造完整的答卷对象，包含所有 10 道题的题目和最终答案。
+1. 用户点击“查看并提交”进入提交确认页；进入前必须满足当前调查的全部题目已作答。
+2. 提交确认页构造完整的答卷对象，包含当前调查的全部题目和最终答案，并携带该调查的 `surveyId`、`surveyTitle` 和 `surveyVersion`。
 3. 提交确认页为本次答卷生成唯一的 `responseId`（例如 UUID）和 `submittedAt`（ISO 8601 UTC 时间）。
-4. 用户点击“提交问卷”时，页面再次校验全部 10 题。
+4. 用户点击“提交问卷”时，页面再次校验当前调查的全部题目。
 5. 校验通过后，页面调用 `window.gpp.emit('survey-submit', response)`。
 6. 发送后，页面停止允许再次提交同一份答卷，并显示“答卷已提交，正在保存”的状态。
 7. Agent 收到 `survey-submit` 后，校验数据、保存 JSON，并重新渲染应用首页，展示更新后的已保存答卷列表和保存成功提示。
@@ -194,11 +257,11 @@ app-order: 10
 
 - 用户可以在聊天中要求操作当前问卷页面（例如“选2”“下一题”“提交”）。Agent 把自然语言意图转换为下面的结构化命令，用 `gpp_command` 发送给当前视图，不重绘页面。
 - 页面启动时通过 `window.gpp.onCommand(runAgentCommand)` 注册命令处理器。命令复用与手动点击相同的状态和校验逻辑，不绕过必答校验、提交确认或 `survey-submit` 校验。
-- 每条命令产生一条自定义事件 `gpp-command-result`：`data.commandId` 标识命令，`data.ok` 表示页面是否接受，`data.error` 是中文拒绝原因，`data.result` 含 `message`、`answer` 或 `state`。`data.result.state` 汇总当前 `view`、`phase`、`index`、`questionId`、`answered`、`total`、`submitted`。
+- 每条命令产生一条自定义事件 `gpp-command-result`：`data.commandId` 标识命令，`data.ok` 表示页面是否接受，`data.error` 是中文拒绝原因，`data.result` 含 `message`、`answer` 或 `state`。`data.result.state` 汇总当前 `view`、`phase`、`index`、`surveyId`、`surveyTitle`、`questionId`、`answered`、`total`、`submitted`。
 
 | 命令 type | 其他字段 | 行为 |
 | --- | --- | --- |
-| start-new | — | 在首页开始一份空白新答卷（等同点击“开始新的答卷”） |
+| start-new | surveyId（可选） | 在首页开始一份空白新答卷。未指定 surveyId 时默认使用 customer-satisfaction；可用值为 5 种调查的 surveyId |
 | answer | option 或 value | 为当前题目作答。option 是 1 起的选项序号：单选题按选项顺序，评分题和 NPS 题按从最小值起的序号，多选题切换该选项，文本题不可用。value 是精确答案：单选题为选项文本，评分题和 NPS 题为数值，多选题为选项文本数组，文本题为字符串（也可用 text 表示文本） |
 | next（或 skip） | — | 触发当前主按钮（下一题、跳过、检查未答题或查看并提交）；主按钮不可用时拒绝 |
 | previous（或 prev） | — | 返回上一题；仅首次作答阶段可用 |
@@ -279,17 +342,17 @@ app-order: 10
 
 ## 8. 验收标准
 
-- 应用首页展示已保存答卷列表和“开始新的答卷”按钮；无数据时显示空状态。
-- 页面首次加载时只渲染首页，`questionHost` 中没有题目节点；点击“开始新的答卷”后，答题页只存在当前一个题目的 DOM。
-- 问卷包含 10 道题，题目 ID、类型和选项与第 3 节一致，全部为必答。
+- 应用首页展示 5 种调查模板卡片，以及已保存答卷列表；无答卷时，“已作答问卷”显示空状态，但调查卡片仍可使用。每张卡片显示标题、说明、题数、该调查的答卷数和“开始填写”按钮。
+- 页面首次加载时只渲染首页，`questionHost` 中没有题目节点；点击某张调查卡片的“开始填写”后，答题页只存在该调查当前一个题目的 DOM。
+- 内置 5 种调查，题目 ID、类型、选项和题数分别与第 3 节一致，全部为必答；不同调查的题目互不串用。
 - 用户可以跳过当前题先回答后面的题；切换题目后返回，之前的答案仍然保留。
 - 最后一题未作答时，若还有其他未作答题可以进入补答；若当前题是唯一未作答题，则必须作答，不能进入提交确认页。
 - 补答阶段每页只显示一个未作答题；全部补答完成后才出现“查看并提交”。
 - 存在任何未作答题时，不能进入提交确认页；不会发送 `survey-submit`，也不会产生 JSON 文件。
-- 全部 10 题作答后进入提交确认页，页面显示全部题目和答案；点击“提交问卷”后发出 `survey-submit`。
-- Agent 将答卷保存为一份新的 JSON 文件，文件名使用 `responseId`；JSON 文件包含全部 10 条答案，结构与第 6.2 节一致。
-- 重新执行应用后，刚才保存的答卷出现在已作答列表中，可以打开查看全部题目和答案。
-- 从首页可以开始新的空白答卷；新答卷不会继承旧答卷的答案。
+- 当前调查的全部题目作答后进入提交确认页，页面显示全部题目和答案；点击“提交问卷”后发出 `survey-submit`，答卷携带对应的 `surveyId`、`surveyTitle` 和 `surveyVersion`。
+- Agent 将答卷保存为一份新的 JSON 文件，文件名使用 `responseId`；JSON 文件包含当前调查的全部答案，结构与第 6.2 节一致。
+- 重新执行应用后，刚才保存的答卷出现在已作答列表中，显示所属调查标题，可以打开查看全部题目和答案。
+- 从首页任意调查卡片可以开始该调查的空白答卷；新答卷不会继承旧答卷或其他调查的答案。
 - 普通输入、点击、焦点等事件不会导致页面被重绘或草稿丢失。
 - 数据目录、JSON 文件和页面内容均不依赖网络；应用在 GPP 沙箱内可正常运行。
 - 页面保持自包含、响应式，并具备必要的标签与无障碍状态。
@@ -304,6 +367,7 @@ app-order: 10
 - 数据存储约定来自 `apps/README.md`：运行数据存放在 `$DSH_HOME/gpp/app-data/<应用ID>/` 下。
 - 重新执行时，应优先使用本文件第 11 节内嵌的可运行基线和当前数据目录，而不是依赖某个旧的视图 HTML 快照或重新生成页面。
 - 2026-12-23 的 v1.3 为同一视图加入聊天命令处理器；已打开的旧页面需用更新后的文档经 `gpp_render_app` 重新渲染，才能接受 `gpp_command`。
+- v1.4 将单一客户满意度问卷扩展为 5 种调查模板，首页增加调查卡片、每类答卷数量和调查标题；`start-new` 支持可选 `surveyId`。
 
 ## 10. 版本记录
 
@@ -311,6 +375,7 @@ app-order: 10
 - `2026-12-23` v1.1：答题流程改为每页只显示一个题目；保留跳过和上一题；在最后一题后进入补答流程，所有未答题补答完成后才进入独立的提交确认页；提交确认页汇总全部答案并执行最终提交。数据格式不变。
 - `2026-12-23` v1.2：在文档末尾内嵌可运行基线 HTML 和运行数据注入标记，启动和常规重绘可直接由 `gpp_render_app` 读取，不再需要重新生成整页 HTML。界面需求与数据格式不变。
 - `2026-12-23` v1.3：加入聊天操作。基线注册 `window.gpp.onCommand`，支持开始答卷、选择答案、上一题/下一题、提交、返回修改、返回首页和查看答卷等结构化命令，并用 `gpp-command-result` 回执；手动点击与聊天操作共用同一份状态和校验。数据格式不变。
+- `2026-12-24` v1.4：新增产品体验反馈、员工满意度调查、活动反馈调查和客户服务回访；首页改为调查卡片网格，显示每类调查的标题、说明、题数和已保存答卷数量；答卷列表和详情显示所属调查；`start-new` 支持可选 `surveyId`。
 
 ## 11. 可运行基线（HTML）
 
@@ -325,7 +390,7 @@ app-order: 10
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>客户满意度调查</title>
+<title>问卷中心</title>
 <style>
   :root {
     color-scheme: light;
@@ -438,6 +503,64 @@ app-order: 10
     background: var(--bg);
   }
   .home-hero p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .survey-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+  }
+  .survey-card {
+    --survey-color: var(--accent);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--survey-color);
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .survey-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .survey-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--survey-color);
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+  }
+  .survey-card-title { margin: 2px 0 0; font-size: 16px; }
+  .survey-card-description { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .survey-card-foot {
+    margin-top: auto;
+    padding-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .survey-card-count { color: var(--muted); font-size: 12px; }
+  .survey-card .primary { padding: 7px 11px; font-size: 12px; }
+  .section-heading {
+    margin-top: 24px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .section-heading h2 { font-size: 17px; }
+  .section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
   .primary, .secondary, .ghost, .danger {
     border: 1px solid transparent;
     border-radius: 10px;
@@ -480,6 +603,9 @@ app-order: 10
   .response-title { font-weight: 600; }
   .response-meta { margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
   .mono { font-family: "Cascadia Mono", "Consolas", "Segoe UI Mono", monospace; font-size: 0.95em; }
+  .survey-context { margin: 0 0 14px; }
+  .survey-context h2 { font-size: 19px; }
+  .survey-context p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
   .survey-top {
     display: flex;
     align-items: center;
@@ -618,8 +744,8 @@ app-order: 10
   <header class="app-header">
     <div>
       <div class="eyebrow">调查问卷应用</div>
-      <h1 id="pageTitle">客户满意度调查</h1>
-      <p class="subtitle">10 道题，逐题作答、可跳过；全部作答后才能进入提交页面。</p>
+      <h1 id="pageTitle">问卷中心</h1>
+      <p class="subtitle">5 种调查模板，逐题作答、可跳过；全部作答后才能进入提交页面。</p>
     </div>
     <div id="headerCount" class="header-count">0 份已保存</div>
   </header>
@@ -628,19 +754,29 @@ app-order: 10
     <div id="flash" class="flash" role="status" hidden></div>
     <div class="home-hero">
       <div>
-        <h2>已作答问卷</h2>
-        <p>查看已保存的答卷，或开始一份新的答卷。</p>
+        <h2>选择一份调查</h2>
+        <p>从下方选择主题开始填写，已提交的答卷会保存在“已作答问卷”。</p>
       </div>
-      <button id="startNewButton" class="primary" type="button">开始新的答卷</button>
+    </div>
+    <div id="surveyGrid" class="survey-grid" role="list" aria-label="调查模板"></div>
+    <div class="section-heading">
+      <div>
+        <h2>已作答问卷</h2>
+        <p>查看已保存的答卷，或继续开始新的调查。</p>
+      </div>
     </div>
     <div id="emptyState" class="empty">
       <p class="empty-title">还没有已作答的问卷</p>
-      <p>点击上方“开始新的答卷”，填写完 10 道题后提交。</p>
+      <p>从上方选择一份调查，填写完所有题目后提交。</p>
     </div>
     <div id="responseList" class="response-list" role="list" aria-label="已保存的答卷"></div>
   </section>
 
   <section id="surveyView" class="view" hidden>
+    <div class="survey-context">
+      <h2 id="surveyName"></h2>
+      <p id="surveyDescription"></p>
+    </div>
     <div class="survey-top">
       <button id="surveyBackButton" class="ghost" type="button">← 返回首页</button>
       <div class="survey-progress">
@@ -703,22 +839,103 @@ app-order: 10
     // APP_DATA_END
 
     var appId = 'survey-app';
-    var surveyId = 'customer-satisfaction';
-    var surveyTitle = '客户满意度调查';
-    var surveyVersion = 1;
 
-    var questions = [
-      { id: 'q1', title: '您使用本产品/服务的时间', type: 'single', options: ['少于1个月', '1-6个月', '6-12个月', '1年以上'] },
-      { id: 'q2', title: '您使用本产品/服务的频率', type: 'single', options: ['每天', '每周数次', '每月数次', '很少使用'] },
-      { id: 'q3', title: '您对产品/服务的总体满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意' },
-      { id: 'q4', title: '您对产品质量的评价', type: 'rating', min: 1, max: 5, hint: '1 = 非常差，5 = 非常好' },
-      { id: 'q5', title: '您对客户服务/支持的评价', type: 'rating', min: 1, max: 5, hint: '1 = 非常差，5 = 非常好' },
-      { id: 'q6', title: '您最满意的方面（可多选）', type: 'multi', options: ['功能', '价格', '易用性', '性能', '客户服务', '其他'], hint: '可选择多个选项' },
-      { id: 'q7', title: '您认为最需要改进的方面（可多选）', type: 'multi', options: ['功能', '价格', '易用性', '性能', '客户服务', '其他'], hint: '可选择多个选项' },
-      { id: 'q8', title: '您向朋友或同事推荐我们的可能性（0-10）', type: 'nps', min: 0, max: 10, hint: '0 = 完全不可能，10 = 极有可能' },
-      { id: 'q9', title: '您未来继续使用或续费的可能性', type: 'single', options: ['非常有可能', '比较有可能', '不确定', '不太可能', '非常不可能'] },
-      { id: 'q10', title: '其他建议或反馈', type: 'textarea', placeholder: '请填写任何建议或反馈；如无建议可填写“无”。' }
+    var SURVEYS = [
+      {
+        id: 'customer-satisfaction',
+        version: 1,
+        title: '客户满意度调查',
+        description: '10 道题，了解使用情况、总体满意度和继续使用意愿。',
+        icon: '📊',
+        color: '#2f6fed',
+        questions: [
+          { id: 'q1', title: '您使用本产品/服务的时间', type: 'single', options: ['少于1个月', '1-6个月', '6-12个月', '1年以上'] },
+          { id: 'q2', title: '您使用本产品/服务的频率', type: 'single', options: ['每天', '每周数次', '每月数次', '很少使用'] },
+          { id: 'q3', title: '您对产品/服务的总体满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '总体满意度' },
+          { id: 'q4', title: '您对产品质量的评价', type: 'rating', min: 1, max: 5, hint: '1 = 非常差，5 = 非常好' },
+          { id: 'q5', title: '您对客户服务/支持的评价', type: 'rating', min: 1, max: 5, hint: '1 = 非常差，5 = 非常好' },
+          { id: 'q6', title: '您最满意的方面（可多选）', type: 'multi', options: ['功能', '价格', '易用性', '性能', '客户服务', '其他'], hint: '可选择多个选项' },
+          { id: 'q7', title: '您认为最需要改进的方面（可多选）', type: 'multi', options: ['功能', '价格', '易用性', '性能', '客户服务', '其他'], hint: '可选择多个选项' },
+          { id: 'q8', title: '您向朋友或同事推荐我们的可能性（0-10）', type: 'nps', min: 0, max: 10, hint: '0 = 完全不可能，10 = 极有可能', summaryLabel: '推荐度' },
+          { id: 'q9', title: '您未来继续使用或续费的可能性', type: 'single', options: ['非常有可能', '比较有可能', '不确定', '不太可能', '非常不可能'] },
+          { id: 'q10', title: '其他建议或反馈', type: 'textarea', placeholder: '请填写任何建议或反馈；如无建议可填写“无”。' }
+        ]
+      },
+      {
+        id: 'product-experience',
+        version: 1,
+        title: '产品体验反馈',
+        description: '5 道题，了解你最常使用的功能、整体体验和改进期望。',
+        icon: '🧪',
+        color: '#e26d3c',
+        questions: [
+          { id: 'q1', title: '你最常使用哪项功能？', type: 'single', options: ['AI 画板', '调查问卷', '文件预览', '其他'] },
+          { id: 'q2', title: '你对整体使用体验的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '整体体验' },
+          { id: 'q3', title: '你觉得上手难度如何？', type: 'rating', min: 1, max: 5, hint: '1 = 非常困难，5 = 非常容易' },
+          { id: 'q4', title: '你喜欢哪些方面？（可多选）', type: 'multi', options: ['界面设计', '功能实用', '操作简单', 'AI 能力', '响应速度', '稳定性', '其他'], hint: '可选择多个选项' },
+          { id: 'q5', title: '你希望我们优先改进什么？', type: 'textarea', placeholder: '请写下你最希望优先改进的地方。' }
+        ]
+      },
+      {
+        id: 'employee-satisfaction',
+        version: 1,
+        title: '员工满意度调查',
+        description: '6 道题，了解团队氛围、成长空间和工作体验。',
+        icon: '👥',
+        color: '#7a5cff',
+        questions: [
+          { id: 'q1', title: '你在当前团队工作多久了？', type: 'single', options: ['少于3个月', '3-6个月', '6-12个月', '1年以上'] },
+          { id: 'q2', title: '你对团队氛围的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '团队氛围' },
+          { id: 'q3', title: '你对工作与生活平衡的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意' },
+          { id: 'q4', title: '你对成长与学习机会的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '成长机会' },
+          { id: 'q5', title: '哪些因素让你愿意继续留在团队？（可多选）', type: 'multi', options: ['团队伙伴', '工作内容', '成长空间', '薪酬福利', '公司文化', '其他'], hint: '可选择多个选项' },
+          { id: 'q6', title: '你对团队或公司的其他建议', type: 'textarea', placeholder: '请填写你的建议或想法。' }
+        ]
+      },
+      {
+        id: 'event-feedback',
+        version: 1,
+        title: '活动反馈调查',
+        description: '5 道题，收集对活动组织、内容和后续活动的反馈。',
+        icon: '🎉',
+        color: '#0f9d8a',
+        questions: [
+          { id: 'q1', title: '你是通过什么渠道了解到本次活动的？', type: 'single', options: ['朋友推荐', '社交媒体', '官方通知', '现场路过', '其他'] },
+          { id: 'q2', title: '你对活动整体组织的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '活动组织' },
+          { id: 'q3', title: '你最喜欢活动的哪个环节？（可多选）', type: 'multi', options: ['主题分享', '互动环节', '自由交流', '场地氛围', '礼品物料'], hint: '可选择多个选项' },
+          { id: 'q4', title: '你向朋友推荐这类活动的可能性（0-10）', type: 'nps', min: 0, max: 10, hint: '0 = 完全不可能，10 = 极有可能', summaryLabel: '推荐度' },
+          { id: 'q5', title: '未来希望增加哪些活动？', type: 'textarea', placeholder: '请写下你期待的活动形式或主题。' }
+        ]
+      },
+      {
+        id: 'service-followup',
+        version: 1,
+        title: '客户服务回访',
+        description: '5 道题，回访最近一次客户服务体验和问题解决情况。',
+        icon: '💬',
+        color: '#d9467f',
+        questions: [
+          { id: 'q1', title: '你本次联系客服的问题类型', type: 'single', options: ['使用问题', '账号与登录', '账单与费用', '功能建议', '其他'] },
+          { id: 'q2', title: '你的问题是否得到解决？', type: 'single', options: ['已解决', '部分解决', '未解决', '还在处理'] },
+          { id: 'q3', title: '你对客服响应速度的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '响应速度' },
+          { id: 'q4', title: '你对客服服务态度的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '服务态度' },
+          { id: 'q5', title: '还有什么想补充的？', type: 'textarea', placeholder: '请填写任何补充说明。' }
+        ]
+      }
     ];
+
+    function surveyById(id) {
+      for (var index = 0; index < SURVEYS.length; index += 1) {
+        if (SURVEYS[index].id === id) return SURVEYS[index];
+      }
+      return null;
+    }
+
+    var currentSurvey = SURVEYS[0];
+    var surveyId = currentSurvey.id;
+    var surveyTitle = currentSurvey.title;
+    var surveyVersion = currentSurvey.version;
+    var questions = currentSurvey.questions;
 
     var typeNames = {
       single: '单选',
@@ -775,7 +992,9 @@ app-order: 10
       detailView: document.getElementById('detailView'),
       responseList: document.getElementById('responseList'),
       emptyState: document.getElementById('emptyState'),
-      startNewButton: document.getElementById('startNewButton'),
+      surveyGrid: document.getElementById('surveyGrid'),
+      surveyName: document.getElementById('surveyName'),
+      surveyDescription: document.getElementById('surveyDescription'),
       surveyBackButton: document.getElementById('surveyBackButton'),
       progressText: document.getElementById('progressText'),
       progressFill: document.getElementById('progressFill'),
@@ -846,11 +1065,18 @@ app-order: 10
     }
 
     function summaryText(response) {
+      var survey = surveyById(response.surveyId);
+      if (!survey) return '';
       var parts = [];
-      var overall = requestAnswer(response, 'q3');
-      var nps = requestAnswer(response, 'q8');
-      if (overall && typeof overall.value === 'number') parts.push('总体满意度 ' + overall.value + '/5');
-      if (nps && typeof nps.value === 'number') parts.push('推荐度 ' + nps.value + '/10');
+      for (var index = 0; index < survey.questions.length && parts.length < 2; index += 1) {
+        var question = survey.questions[index];
+        if (!question.summaryLabel) continue;
+        var answer = requestAnswer(response, question.id);
+        if (!answer) continue;
+        if ((question.type === 'rating' || question.type === 'nps') && typeof answer.value === 'number') {
+          parts.push(question.summaryLabel + ' ' + answer.value + '/' + question.max);
+        }
+      }
       return parts.join(' · ');
     }
 
@@ -871,10 +1097,41 @@ app-order: 10
       els.flash.textContent = state.flash.text || '';
     }
 
+    function renderSurveyCards() {
+      els.surveyGrid.innerHTML = '';
+      SURVEYS.forEach(function (survey) {
+        var card = make('article', 'survey-card');
+        card.setAttribute('role', 'listitem');
+        card.style.setProperty('--survey-color', survey.color);
+
+        var top = make('div', 'survey-card-top');
+        var icon = make('span', 'survey-icon', survey.icon);
+        icon.setAttribute('aria-hidden', 'true');
+        top.appendChild(icon);
+        var saved = state.responses.filter(function (response) { return response.surveyId === survey.id; }).length;
+        top.appendChild(make('span', 'survey-card-count', saved === 0 ? '暂无答卷' : saved + ' 份答卷'));
+        card.appendChild(top);
+
+        card.appendChild(make('h3', 'survey-card-title', survey.title));
+        card.appendChild(make('p', 'survey-card-description', survey.description));
+
+        var foot = make('div', 'survey-card-foot');
+        foot.appendChild(make('span', 'survey-card-count', survey.questions.length + ' 道题'));
+        var start = make('button', 'primary', '开始填写');
+        start.type = 'button';
+        start.setAttribute('aria-label', '开始填写 ' + survey.title);
+        start.addEventListener('click', function () { startNewSurvey(survey.id); });
+        foot.appendChild(start);
+        card.appendChild(foot);
+        els.surveyGrid.appendChild(card);
+      });
+    }
+
     function renderHome() {
       var responses = sortedResponses();
-      els.headerCount.textContent = responses.length + ' 份已保存';
+      els.headerCount.textContent = SURVEYS.length + ' 种调查 · ' + responses.length + ' 份已保存';
       renderFlash();
+      renderSurveyCards();
       els.emptyState.hidden = responses.length > 0;
       els.responseList.innerHTML = '';
 
@@ -883,7 +1140,8 @@ app-order: 10
         item.setAttribute('role', 'listitem');
 
         var main = make('div', 'response-main');
-        var title = make('div', 'response-title', '答卷 ');
+        var surveyName = response.surveyTitle || (response.surveyId ? response.surveyId : '问卷');
+        var title = make('div', 'response-title', surveyName + ' · 答卷 ');
         title.appendChild(make('span', 'mono', shortId(response.responseId)));
         main.appendChild(title);
 
@@ -928,7 +1186,8 @@ app-order: 10
         return;
       }
 
-      els.detailMeta.textContent = '提交时间：' + formatDateTime(response.submittedAt) + ' · 答卷 ID：' + response.responseId;
+      var detailSurvey = response.surveyTitle || (response.surveyId ? response.surveyId : '未知调查');
+      els.detailMeta.textContent = '调查：' + detailSurvey + ' · 提交时间：' + formatDateTime(response.submittedAt) + ' · 答卷 ID：' + response.responseId;
       els.detailAnswers.innerHTML = '';
 
       response.answers.forEach(function (answer, answerIndex) {
@@ -1195,7 +1454,7 @@ app-order: 10
       els.editButton.disabled = false;
       els.reviewBackButton.disabled = false;
       els.submitButton.textContent = '提交问卷';
-      els.reviewMeta.textContent = '全部 ' + questions.length + ' 题已作答。请确认答案；确认无误后提交，提交后会保存为 JSON 文件。';
+      els.reviewMeta.textContent = '《' + surveyTitle + '》全部 ' + questions.length + ' 题已作答。请确认答案；确认无误后提交，提交后会保存为 JSON 文件。';
       els.reviewAnswers.innerHTML = '';
       questions.forEach(function (question, index) {
         var row = make('div', 'answer-row');
@@ -1318,11 +1577,21 @@ app-order: 10
       els.surveyBackButton.focus();
     }
 
-    function startNewSurvey() {
+    function startNewSurvey(requestedId) {
+      var survey = surveyById(requestedId || 'customer-satisfaction');
+      if (!survey) return false;
+      currentSurvey = survey;
+      surveyId = survey.id;
+      surveyTitle = survey.title;
+      surveyVersion = survey.version;
+      questions = survey.questions;
+      els.surveyName.textContent = survey.title;
+      els.surveyDescription.textContent = survey.description;
       state.flash = null;
       clearDraft();
       renderQuestion();
       showView('survey');
+      return true;
     }
 
     function handleSubmit() {
@@ -1358,6 +1627,8 @@ app-order: 10
         view: state.view,
         phase: state.phase,
         index: state.index,
+        surveyId: currentSurvey.id,
+        surveyTitle: currentSurvey.title,
         questionId: question ? question.id : null,
         answered: questions.length - countMissing(),
         total: questions.length,
@@ -1403,8 +1674,13 @@ app-order: 10
       var type = typeof command.type === 'string' ? command.type : '';
       if (type === 'start-new') {
         if (state.view !== 'home') throw new Error('只有首页可以开始新的答卷');
-        els.startNewButton.click();
-        return { message: '已开始新的答卷', state: commandSummary() };
+        var requestedSurveyId = command.surveyId === undefined || command.surveyId === null || command.surveyId === ''
+          ? 'customer-satisfaction'
+          : String(command.surveyId);
+        var requestedSurvey = surveyById(requestedSurveyId);
+        if (!requestedSurvey) throw new Error('找不到调查模板：' + requestedSurveyId);
+        startNewSurvey(requestedSurvey.id);
+        return { message: '已开始：' + requestedSurvey.title, state: commandSummary() };
       }
       if (type === 'answer') {
         if (state.view !== 'survey' || state.submitted) throw new Error('当前不在可作答的答题页面');
@@ -1520,7 +1796,6 @@ app-order: 10
       window.gpp.onCommand(runAgentCommand);
     }
 
-    els.startNewButton.addEventListener('click', startNewSurvey);
     els.surveyBackButton.addEventListener('click', handleBackToHome);
     els.prevButton.addEventListener('click', handlePrevious);
     els.nextButton.addEventListener('click', handleNext);

@@ -132,7 +132,7 @@ app-title: 调查问卷
 app-version: "1.3"
 app-icon: "📋"
 app-color: "#2f6fed"
-app-summary: "10 题客户满意度问卷，支持跳过、补答和历史答卷"
+app-summary: "5 种调查模板，支持跳过、补答和历史答卷"
 app-order: 10
 ---
 ```
