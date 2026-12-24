@@ -36,6 +36,8 @@ Opens a GPP app by id, name, title, or filename. Runtime data can be injected th
 
 Clicking an app icon on the GPP home emits a `gpp-open-app` custom event with the app id. The automatic wake notice identifies it as a GPP launcher request, and the agent or the `gpp-apps` skill responds by calling `gpp_open_app`. The AI can also start the same app directly with `gpp_open_app`.
 
+While a GPP app is open, the GPP tab adds a GPP app bar above the app: a Back button, the app icon and title, the interaction count, and a Close button. Back and Close emit a `gpp-return-home` custom event. The automatic wake notice identifies it as a GPP return-home request and the agent calls `gpp_start`, passing the event's `homeViewId` when present so the stored home view is reused. Closing an app therefore returns to the GPP home screen; closing the DSH tab itself still closes the GPP interface. This bar is driven by the view's GPP metadata and is not shown for the home screen or generic interfaces.
+
 The GPP home resource lives in [system/gpp-home.md](system/gpp-home.md). App metadata supports `gpp-app: true`, `app-id`, `app-name`, `app-title`, `app-version`, `app-icon`, `app-color`, `app-summary`, and `app-order`.
 
 ## ViewWorker transport tools
@@ -61,7 +63,7 @@ Renders or updates an interface from a workspace file without sending its HTML t
 - `view_id`: optional existing view to update. Omit it to create a new interface.
 - `replacements`: optional JSON values keyed by runtime data markers in the baseline. A marker wraps its current default as `/*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/`; provided keys replace the value, omitted keys keep their defaults, and unknown keys are rejected.
 
-For a Markdown document, the tool reads the block between `<!-- gpp-runtime-html:start -->` and `<!-- gpp-runtime-html:end -->`. A document without those markers may contain exactly one `html` code block instead. This is the fast path for “启动xxx应用”: the model locates the document, reads the requirements and runtime data, and passes only the path plus a small `replacements` object. It does not regenerate the interface HTML, which is the usual reason a first launch in a new environment is slow. Rendering, storage, projections, auto-open, and interaction capture are identical to `gpp_render`.
+For a Markdown document, the tool reads the block between `<!-- gpp-runtime-html:start -->` and `<!-- gpp-runtime-html:end -->`. A document without those markers may contain exactly one `html` code block instead. This is the fast path for “启动xxx应用”: the model locates the document, reads the requirements and runtime data, and passes only the path plus a small `replacements` object. It does not regenerate the interface HTML, which is the usual reason a first launch in a new environment is slow. Rendering, storage, projections, auto-open, and interaction capture are identical to `gpp_render`. A Markdown document with `gpp-app: true` (or legacy `viewworker-app: true`) carries GPP app metadata into the view, so apps started through this path share the same GPP app bar; a document with `gpp-system: home` is marked as a GPP home view.
 
 ### `gpp_open`
 
@@ -73,7 +75,7 @@ Opening the current interface preserves its live page state and does not reload 
 
 ### `gpp_close`
 
-Closes the ViewWorker tab for the session. This closes only the displayed interface. The stored view, its HTML, and its event history remain unchanged and can be reopened with `gpp_open` or the Interface opener. If no ViewWorker tab is open, the request is a no-op. Closing never deletes an interface or its data.
+Closes the whole GPP tab for the session. This closes the GPP interface, not just the currently open app; use `gpp_start` to return from an app to the GPP home screen. The stored view, its HTML, and its event history remain unchanged and can be reopened with `gpp_open` or the Interface opener. If no GPP tab is open, the request is a no-op. Closing never deletes an interface or its data.
 
 ### `gpp_events`
 
@@ -157,7 +159,7 @@ ViewWorker reports interaction geometry, not screenshots or canvas pixels. Becau
 
 Views and their event traces are stored below `$DSH_HOME/gpp/views/<viewId>/`:
 
-- `meta.json`: title, owner session, HTML, and timestamps.
+- `meta.json`: title, owner session, HTML, timestamps, and optional GPP app or home metadata.
 - `events.jsonl`: one recorded event per line.
 
 On first launch after the GPP migration, the Host copies `$DSH_HOME/viewworker` into `$DSH_HOME/gpp` without overwriting files that already exist in the new location, and writes `.gpp-storage-migrated` there. The legacy tree is left in place as a recoverable backup. This copies view history and app data such as survey responses into the GPP storage root.

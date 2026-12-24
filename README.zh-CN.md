@@ -36,6 +36,8 @@ GPP 在 ViewWorker 透传层之上增加了三个系统级工具：
 
 点击 GPP 主屏上的应用图标会产生带应用 id 的 `gpp-open-app` 自定义事件。自动唤醒通知会将其识别为 GPP 启动器请求，Agent 或 `gpp-apps` 技能会通过调用 `gpp_open_app` 响应。AI 也可以直接用 `gpp_open_app` 启动同一个应用。
 
+打开 GPP 应用时，GPP 标签页会在应用上方显示 GPP 应用标题栏：返回按钮、应用图标和标题、交互次数以及关闭按钮。返回和关闭都会发出 `gpp-return-home` 自定义事件。自动唤醒通知会将其识别为 GPP 返回主屏请求，Agent 会调用 `gpp_start`，并在事件带有 `homeViewId` 时传入它，以复用已保存的 GPP 主屏。因此关闭应用会回到 GPP 主屏；关闭 DSH 标签页本身仍然是关闭 GPP 界面。该标题栏由视图的 GPP 元数据驱动，主屏本身和通用界面不显示应用标题栏。
+
 GPP 主屏资源位于 [system/gpp-home.md](system/gpp-home.md)。应用元数据支持 `gpp-app: true`、`app-id`、`app-name`、`app-title`、`app-version`、`app-icon`、`app-color`、`app-summary` 和 `app-order`。
 
 ## ViewWorker 透传工具
@@ -61,7 +63,7 @@ GPP 主屏资源位于 [system/gpp-home.md](system/gpp-home.md)。应用元数�
 - `view_id`：可选，要更新的现有视图。省略则创建新界面。
 - `replacements`：可选 JSON 值，键对应基线中的运行数据标记。标记以 `/*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/` 包裹当前默认值；提供的键会替换对应值，省略的键保留默认值，未知键会被拒绝。
 
-对于 Markdown 文档，该工具读取 `<!-- gpp-runtime-html:start -->` 和 `<!-- gpp-runtime-html:end -->` 标记之间的内容块。如果文档没有这些标记，也可以改为恰好包含一个 `html` 代码块。这是“启动xxx应用”的快速路径：模型定位文档、读取需求和运行数据，然后只传入路径和一个小型 `replacements` 对象。它不会重新生成界面 HTML，而这通常是新环境首次启动较慢的原因。渲染、存储、投影、自动打开和交互捕获与 `gpp_render` 完全相同。
+对于 Markdown 文档，该工具读取 `<!-- gpp-runtime-html:start -->` 和 `<!-- gpp-runtime-html:end -->` 标记之间的内容块。如果文档没有这些标记，也可以改为恰好包含一个 `html` 代码块。这是“启动xxx应用”的快速路径：模型定位文档、读取需求和运行数据，然后只传入路径和一个小型 `replacements` 对象。它不会重新生成界面 HTML，而这通常是新环境首次启动较慢的原因。渲染、存储、投影、自动打开和交互捕获与 `gpp_render` 完全相同。带有 `gpp-app: true`（旧标志 `viewworker-app: true` 仍可识别）的 Markdown 文档会把 GPP 应用元数据带入视图，因此通过该路径启动的应用也共享同一个 GPP 应用标题栏；带有 `gpp-system: home` 的文档会被标记为 GPP 主屏视图。
 
 ### `gpp_open`
 
@@ -73,7 +75,7 @@ GPP 主屏资源位于 [system/gpp-home.md](system/gpp-home.md)。应用元数�
 
 ### `gpp_close`
 
-关闭该会话的 ViewWorker 标签页。这只会关闭正在显示的界面。已存储的视图、HTML 和事件历史保持不变，可以通过 `gpp_open` 或界面打开器重新打开。如果没有打开的 ViewWorker 标签页，该请求不执行任何操作。关闭操作绝不会删除界面或其数据。
+关闭该会话的整个 GPP 标签页。这会关闭 GPP 界面，而不只是当前打开的应用；要从应用返回 GPP 主屏，请使用 `gpp_start`。已存储的视图、HTML 和事件历史保持不变，可以通过 `gpp_open` 或界面打开器重新打开。如果没有打开的 GPP 标签页，该请求不执行任何操作。关闭操作绝不会删除界面或其数据。
 
 ### `gpp_events`
 
@@ -157,7 +159,7 @@ ViewWorker 报告交互几何信息，而不是截图或 canvas 像素。由于�
 
 视图及其事件轨迹存储在 `$DSH_HOME/gpp/views/<viewId>/` 下：
 
-- `meta.json`：标题、所属会话、HTML 和时间戳。
+- `meta.json`：标题、所属会话、HTML、时间戳，以及可选的 GPP 应用或主屏元数据。
 - `events.jsonl`：每行一个记录的事件。
 
 GPP 迁移后的首次启动中，Host 会把 `$DSH_HOME/viewworker` 复制到 `$DSH_HOME/gpp`，不会覆盖新位置已存在的文件，并在那里写入 `.gpp-storage-migrated`。旧目录保留在原处作为可恢复备份。这会把视图历史以及问卷答卷等应用数据一并复制到 GPP 存储根目录。

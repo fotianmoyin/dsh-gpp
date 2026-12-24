@@ -13,6 +13,7 @@ const tools = new Map()
 const skills = new Map()
 const projections = new Map()
 const fetchRoutes = new Map()
+let currentViewProjection = null
 
 const ctx = {
   effect(fn) {
@@ -44,7 +45,7 @@ const ctx = {
       projections.set(definition.key, definition)
       return { stateOf: () => null, readerFor: () => () => null, dispose: async () => {} }
     },
-    snapshot() { return { asOfSeq: 0, values: {} } },
+    snapshot() { return { asOfSeq: 0, values: { viewworker: currentViewProjection } } },
   },
   agents: { get() { return undefined } },
   workingDirectory: { get() { return tempWorkspace } },
@@ -54,6 +55,16 @@ const ctx = {
 
 function execFor(sessionId) {
   return { agent: { id: sessionId, session: { id: sessionId } } }
+}
+
+async function callTool(name, args) {
+  const tool = tools.get(name)
+  const result = await tool.execute(args, execFor('session-test'))
+  if (tool.output && typeof tool.output.presentationMeta === 'function') {
+    const meta = tool.output.presentationMeta(args, result)
+    if (meta && meta.kind === 'viewworker') currentViewProjection = meta
+  }
+  return result
 }
 
 function readView(viewId) {
@@ -146,10 +157,11 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'survey-app').icon, '📋')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
 
-  const home = await tools.get('gpp_start').execute({}, execFor('session-test'))
+  const home = await callTool('gpp_start', {})
   assert.equal(home.title, 'GPP')
   assert.equal(home.appCount, list.appCount)
   assert.ok(home.apps.some(app => app.id === 'test-app'))
+  assert.equal(readView(home.viewId).gpp.kind, 'home')
   const homeHtml = readView(home.viewId).html
   assert.match(homeHtml, /GPP OS/)
   assert.match(homeHtml, /Genuine People Personalities/)
@@ -163,29 +175,57 @@ app-order: 5
   assert.ok(route, 'view route is registered')
   const response = await route.fetch(new Request(`http://localhost/api/viewworker/view?viewId=${encodeURIComponent(home.viewId)}`))
   assert.equal(response.status, 200)
+  const homeMeta = JSON.parse(Buffer.from(response.headers.get('x-viewworker-gpp-meta'), 'base64').toString('utf8'))
+  assert.equal(homeMeta.kind, 'home', 'view route exposes GPP home metadata to the client')
   const served = await response.text()
   assert.match(served, /window\.gpp = window\.viewworker/, 'served page carries the GPP bridge alias')
   assert.match(served, /data-viewworker-bridge/, 'ViewWorker transport bridge is injected')
 
-  const survey = await tools.get('gpp_open_app').execute({
+  const survey = await callTool('gpp_open_app', {
     app: '调查问卷应用',
-    view_id: home.viewId,
     replacements: { responses: [], flash: null },
-  }, execFor('session-test'))
+  })
   assert.equal(survey.appId, 'survey-app')
   assert.equal(survey.title, '调查问卷')
-  assert.equal(survey.viewId, home.viewId)
-  assert.equal(survey.updated, true)
-  assert.match(readView(home.viewId).html, /客户满意度调查/)
+  assert.notEqual(survey.viewId, home.viewId)
+  assert.equal(survey.updated, false)
+  assert.match(readView(survey.viewId).html, /客户满意度调查/)
+  let surveyMeta = readView(survey.viewId).gpp
+  assert.equal(surveyMeta.kind, 'app')
+  assert.equal(surveyMeta.appId, 'survey-app')
+  assert.equal(surveyMeta.appIcon, '📋')
+  assert.equal(surveyMeta.appColor, '#2f6fed')
+  assert.equal(surveyMeta.homeViewId, home.viewId)
+  const surveyResponse = await route.fetch(new Request(`http://localhost/api/viewworker/view?viewId=${encodeURIComponent(survey.viewId)}`))
+  assert.equal(surveyResponse.status, 200)
+  const surveyRouteMeta = JSON.parse(Buffer.from(surveyResponse.headers.get('x-viewworker-gpp-meta'), 'base64').toString('utf8'))
+  assert.equal(surveyRouteMeta.kind, 'app', 'view route exposes GPP app metadata to the client')
+  await surveyResponse.text()
 
-  const drawing = await tools.get('gpp_open_app').execute({ app: 'drawing-app' }, execFor('session-test'))
+  const surveyAgain = await callTool('gpp_open_app', {
+    app: 'survey-app',
+    view_id: survey.viewId,
+    replacements: { responses: [], flash: { kind: 'success', text: '已保存' } },
+  })
+  assert.equal(surveyAgain.updated, true)
+  assert.equal(surveyAgain.viewId, survey.viewId)
+  surveyMeta = readView(survey.viewId).gpp
+  assert.equal(surveyMeta.homeViewId, home.viewId, 'updating an app view keeps its GPP home link')
+
+  const drawing = await callTool('gpp_open_app', { app: 'drawing-app' })
   assert.equal(drawing.appId, 'drawing-app')
+  assert.equal(readView(drawing.viewId).gpp.kind, 'app')
+  assert.equal(readView(drawing.viewId).gpp.homeViewId, home.viewId, 'opening another app carries the GPP home link')
   assert.match(readView(drawing.viewId).html, /900/)
   assert.match(readView(drawing.viewId).html, /canvas/)
-  const legacyDocument = await tools.get('viewworker_render_app').execute({ path: 'custom-app.md', replacements: {} }, execFor('session-test'))
+  const legacyDocument = await callTool('viewworker_render_app', { path: 'custom-app.md', replacements: {} })
   assert.equal(legacyDocument.updated, false)
-  assert.match(readView(legacyDocument.viewId).html, /GPP test app/)
-  const legacyOpen = await tools.get('viewworker_open').execute({ view_id: drawing.viewId }, execFor('session-test'))
+  const legacyView = readView(legacyDocument.viewId)
+  assert.equal(legacyView.gpp.kind, 'app', 'a gpp-app Markdown document gets GPP app chrome metadata through render_app')
+  assert.equal(legacyView.gpp.appId, 'test-app')
+  assert.equal(legacyView.gpp.homeViewId, home.viewId)
+  assert.match(legacyView.html, /GPP test app/)
+  const legacyOpen = await callTool('viewworker_open', { view_id: drawing.viewId })
   assert.equal(legacyOpen.viewId, drawing.viewId)
   assert.equal(legacyOpen.changed, true)
 
@@ -203,20 +243,20 @@ app-order: 5
   })
   const eventsRoute = fetchRoutes.get('/api/viewworker/events')
   assert.ok(eventsRoute, 'events route is registered')
-  async function postEvents(events) {
+  async function postEvents(viewId, events) {
     return eventsRoute.fetch(new Request('http://localhost/api/viewworker/events', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ viewId: home.viewId, events }),
+      body: JSON.stringify({ viewId, events }),
     }))
   }
-  const clickResponse = await postEvents([{ type: 'click', ts: Date.now(), localX: 12, localY: 18 }])
+  const clickResponse = await postEvents(home.viewId, [{ type: 'click', ts: Date.now(), localX: 12, localY: 18 }])
   assert.equal(clickResponse.status, 200)
   await new Promise(resolve => setTimeout(resolve, 450))
   assert.equal(wakeMessages.length, 1, 'an ordinary interaction wakes the agent')
   const clickText = wakeMessages[0].content.map(part => part.text || '').join('')
   assert.match(clickText, /GPP captured 1 new interaction/)
-  const launcherResponse = await postEvents([{
+  const launcherResponse = await postEvents(home.viewId, [{
     type: 'custom',
     name: 'gpp-open-app',
     ts: Date.now(),
@@ -229,6 +269,30 @@ app-order: 5
   assert.match(launcherText, /GPP launcher request/)
   assert.match(launcherText, /drawing-app/)
   assert.match(launcherText, /gpp_open_app/)
+  const returnResponse = await postEvents(drawing.viewId, [{
+    type: 'custom',
+    name: 'gpp-return-home',
+    ts: Date.now(),
+    data: { appId: 'drawing-app', appTitle: '绘图界面', homeViewId: home.viewId },
+  }])
+  assert.equal(returnResponse.status, 200)
+  await new Promise(resolve => setTimeout(resolve, 450))
+  assert.equal(wakeMessages.length, 3, 'the GPP app bar return request wakes the agent')
+  const returnText = wakeMessages[2].content.map(part => part.text || '').join('')
+  assert.match(returnText, /GPP return-home request/)
+  assert.match(returnText, /gpp_start/)
+  assert.match(returnText, new RegExp(home.viewId))
+  const returnedHome = await callTool('gpp_start', { view_id: home.viewId })
+  assert.equal(returnedHome.updated, true)
+  assert.equal(returnedHome.viewId, home.viewId)
+  assert.equal(readView(home.viewId).gpp.kind, 'home')
+  const guardedOpen = await callTool('gpp_open_app', { app: 'survey-app', view_id: home.viewId })
+  assert.notEqual(guardedOpen.viewId, home.viewId, 'opening an app never overwrites the GPP home view')
+  assert.equal(readView(home.viewId).gpp.kind, 'home')
+  const generic = await callTool('gpp_render', { title: 'Generic Interface', html: '<!doctype html><html><body>generic</body></html>' })
+  assert.equal(readView(generic.viewId).gpp, undefined)
+  const fromGeneric = await callTool('gpp_open_app', { app: 'drawing-app' })
+  assert.equal(readView(fromGeneric.viewId).gpp.homeViewId, home.viewId, 'a stored GPP home is reused even when the app is launched from a generic view')
 
   console.log('GPP TESTS PASSED')
   console.log(JSON.stringify({

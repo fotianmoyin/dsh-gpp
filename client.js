@@ -40,6 +40,10 @@ window.__ModuleLoader__.load({
       loading: 'Loading interface…',
       loadFailed: 'The interface could not be loaded.',
       retry: 'Retry',
+      backToGpp: 'Back to GPP home',
+      closeApp: 'Close app and return to GPP home',
+      returning: 'Returning to GPP home…',
+      gppAppBar: 'GPP app bar',
     }
 
     const zh = {
@@ -58,6 +62,10 @@ window.__ModuleLoader__.load({
       loading: '正在加载界面…',
       loadFailed: '界面加载失败。',
       retry: '重试',
+      backToGpp: '返回 GPP 主屏',
+      closeApp: '关闭应用并返回 GPP 主屏',
+      returning: '正在返回 GPP 主屏…',
+      gppAppBar: 'GPP 应用标题栏',
     }
 
     const STYLE_TEXT = `
@@ -134,6 +142,7 @@ window.__ModuleLoader__.load({
         flex-direction: column;
         height: 100%;
         min-height: 0;
+        container-type: inline-size;
         background: var(--dsw-alias-bg-base);
         color: var(--dsw-alias-label-primary);
         font-size: 13px;
@@ -181,6 +190,125 @@ window.__ModuleLoader__.load({
         flex-direction: column;
         min-height: 0;
         background: var(--dsw-alias-bg-base);
+      }
+      .vw-appbar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 10px;
+        min-height: 46px;
+        padding: 6px 10px;
+        box-sizing: border-box;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
+        background: var(--dsw-alias-bg-layer-1);
+        color: var(--dsw-alias-label-primary);
+      }
+      .vw-appbar-button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        cursor: pointer;
+      }
+      .vw-appbar-button:hover {
+        background: var(--dsw-alias-bg-layer-2);
+        color: var(--dsw-alias-label-primary);
+      }
+      .vw-appbar-button:focus-visible {
+        outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: 1px;
+      }
+      .vw-appbar-button[aria-disabled="true"] {
+        cursor: default;
+        opacity: 0.45;
+      }
+      .vw-appbar-button[aria-disabled="true"]:hover {
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+      }
+      .vw-appbar-icon {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        overflow: hidden;
+        border-radius: 8px;
+        color: var(--dsw-alias-label-on-color);
+        font-size: 15px;
+        line-height: 1;
+      }
+      .vw-appbar-heading {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .vw-appbar-brand {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 14px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .vw-appbar-brand-glyph {
+        flex: none;
+      }
+      .vw-appbar-title {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--dsw-alias-label-primary);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 18px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .vw-appbar-actions {
+        display: flex;
+        flex: 0 1 auto;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        justify-content: flex-end;
+      }
+      .vw-appbar-actions .vw-tab-count {
+        margin-left: 0;
+      }
+      .vw-appbar-live {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .vw-appbar-returning {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      @container (max-width: 420px) {
+        .vw-appbar-brand,
+        .vw-appbar-live {
+          display: none;
+        }
       }
       .vw-frame {
         display: block;
@@ -416,6 +544,36 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function normalizeGppMeta(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+      if (value.kind === 'home') return { kind: 'home' }
+      if (value.kind !== 'app') return null
+      if (typeof value.appId !== 'string' || value.appId.trim() === '') return null
+      const appName = typeof value.appName === 'string' && value.appName.trim() !== '' ? value.appName.trim() : value.appId.trim()
+      const meta = {
+        kind: 'app',
+        appId: value.appId.trim(),
+        appName,
+        appTitle: typeof value.appTitle === 'string' && value.appTitle.trim() !== '' ? value.appTitle.trim() : appName,
+      }
+      if (typeof value.appIcon === 'string' && value.appIcon.trim() !== '') meta.appIcon = value.appIcon.trim()
+      if (typeof value.appColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value.appColor.trim())) meta.appColor = value.appColor.trim()
+      if (typeof value.homeViewId === 'string' && VIEW_ID.test(value.homeViewId)) meta.homeViewId = value.homeViewId
+      return meta
+    }
+
+    function decodeGppMeta(raw) {
+      if (typeof raw !== 'string' || raw === '') return null
+      try {
+        const binary = atob(raw)
+        const bytes = new Uint8Array(binary.length)
+        for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+        return normalizeGppMeta(JSON.parse(new TextDecoder().decode(bytes)))
+      } catch {
+        return null
+      }
+    }
+
     function normalizeControl(value) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return null
       if (typeof value.commandId !== 'string' || value.commandId === '') return null
@@ -524,27 +682,62 @@ window.__ModuleLoader__.load({
         h('circle', { cx: 27, cy: 24, r: 2.2, fill: 'currentColor' }))
     }
 
+    function GppBackGlyph() {
+      return h('svg', {
+        width: 16,
+        height: 16,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 2,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+        focusable: 'false',
+      },
+        h('path', { d: 'M14.5 5.5 8 12l6.5 6.5' }),
+        h('path', { d: 'M8.5 12H20' }))
+    }
+
+    function GppCloseGlyph() {
+      return h('svg', {
+        width: 15,
+        height: 15,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 2,
+        strokeLinecap: 'round',
+        'aria-hidden': 'true',
+        focusable: 'false',
+      },
+        h('path', { d: 'M6 6l12 12' }),
+        h('path', { d: 'M18 6 6 18' }))
+    }
+
     function ViewWorkerTab(props) {
       const t = typeof props.t === 'function' ? props.t : key => key
       const view = normalizeView(props.useProjection('viewworker'))
       const command = normalizeCommand(props.useProjection('viewworkerCommand'))
       const loadKey = view === null ? '' : `${view.viewId}:${view.renderId}:${view.stamp}`
 
-      const [frameState, setFrameState] = React.useState({ key: '', status: 'idle', html: '' })
+      const [frameState, setFrameState] = React.useState({ key: '', status: 'idle', html: '', gpp: null })
       const [eventCount, setEventCount] = React.useState(0)
       const [ready, setReady] = React.useState(false)
       const [reloadToken, setReloadToken] = React.useState(0)
+      const [returning, setReturning] = React.useState(false)
       const frameRef = React.useRef(null)
 
       React.useEffect(() => {
         setReady(false)
+        setReturning(false)
         setEventCount(view === null ? 0 : view.eventCount)
       }, [loadKey])
 
       React.useEffect(() => {
         if (view === null) return undefined
         const controller = new AbortController()
-        setFrameState({ key: loadKey, status: 'loading', html: '' })
+        setFrameState({ key: loadKey, status: 'loading', html: '', gpp: null })
         const query = new URLSearchParams({ viewId: view.viewId })
         fetch(`api/viewworker/view?${query.toString()}`, {
           signal: controller.signal,
@@ -554,15 +747,16 @@ window.__ModuleLoader__.load({
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           const rawCount = response.headers.get('x-viewworker-event-count')
           const count = rawCount === null ? NaN : Number(rawCount)
-          return response.text().then(html => ({ html, count }))
-        }).then(({ html, count }) => {
+          const gpp = decodeGppMeta(response.headers.get('x-viewworker-gpp-meta'))
+          return response.text().then(html => ({ html, count, gpp }))
+        }).then(({ html, count, gpp }) => {
           if (controller.signal.aborted) return
           if (Number.isFinite(count) && count >= 0) setEventCount(count)
-          setFrameState({ key: loadKey, status: 'ready', html })
+          setFrameState({ key: loadKey, status: 'ready', html, gpp })
         }).catch((error) => {
           if (controller.signal.aborted || (error && error.name === 'AbortError')) return
           console.error('[viewworker] could not load the interface:', error)
-          setFrameState({ key: loadKey, status: 'error', html: '' })
+          setFrameState({ key: loadKey, status: 'error', html: '', gpp: null })
         })
         return () => { controller.abort() }
       }, [loadKey, reloadToken])
@@ -625,8 +819,24 @@ window.__ModuleLoader__.load({
       const title = view.title || t('interfaceTitle')
       // A view change must not show the previous page under the new title while
       // the new document is still being fetched.
-      const visibleFrame = frameState.key === loadKey ? frameState : { key: loadKey, status: 'loading', html: '' }
+      const visibleFrame = frameState.key === loadKey ? frameState : { key: loadKey, status: 'loading', html: '', gpp: null }
       const shownCount = visibleFrame.status === 'ready' ? eventCount : view.eventCount
+      const gppMeta = visibleFrame.status === 'ready' ? visibleFrame.gpp : null
+      const isGppApp = gppMeta !== null && gppMeta.kind === 'app'
+      const requestReturnHome = () => {
+        if (!isGppApp || returning) return
+        setReturning(true)
+        reportEvents(view.viewId, [{
+          type: 'custom',
+          name: 'gpp-return-home',
+          ts: Date.now(),
+          data: {
+            appId: gppMeta.appId,
+            appTitle: gppMeta.appTitle,
+            homeViewId: gppMeta.homeViewId || null,
+          },
+        }])
+      }
       let tabBody
       if (visibleFrame.status === 'error') {
         tabBody = h('div', { className: 'vw-placeholder', role: 'alert' },
@@ -635,7 +845,7 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'vw-retry',
             onClick: () => {
-              setFrameState({ key: loadKey, status: 'loading', html: '' })
+              setFrameState({ key: loadKey, status: 'loading', html: '', gpp: null })
               setReloadToken(value => value + 1)
             },
           }, t('retry')))
@@ -653,8 +863,52 @@ window.__ModuleLoader__.load({
         tabBody = h('div', { className: 'vw-placeholder', role: 'status' }, t('loading'))
       }
 
-      return h('div', { className: 'vw-tab', 'data-viewworker-tab': view.viewId },
-        h('div', { className: 'vw-tab-header' },
+      const appTitle = isGppApp ? (gppMeta.appTitle || title) : title
+      const appIcon = isGppApp ? (gppMeta.appIcon || Array.from(appTitle)[0] || 'G') : ''
+      const header = isGppApp
+        ? h('div', {
+          className: 'vw-appbar',
+          role: 'toolbar',
+          'aria-label': t('gppAppBar'),
+          'data-gpp-appbar': gppMeta.appId,
+        },
+        h('button', {
+          type: 'button',
+          className: 'vw-appbar-button',
+          onClick: requestReturnHome,
+          'aria-disabled': returning ? 'true' : undefined,
+          'aria-label': t('backToGpp'),
+          title: t('backToGpp'),
+        }, h(GppBackGlyph)),
+        h('span', {
+          className: 'vw-appbar-icon',
+          style: { backgroundColor: gppMeta.appColor || 'var(--dsw-alias-state-business-primary)' },
+          'aria-hidden': 'true',
+        }, appIcon),
+        h('div', { className: 'vw-appbar-heading' },
+          h('div', { className: 'vw-appbar-brand' },
+            h(ViewWorkerGlyph, { size: 11, className: 'vw-appbar-brand-glyph' }),
+            h('span', null, 'GPP')),
+          h('div', { className: 'vw-appbar-title', title: appTitle }, appTitle)),
+        h('div', { className: 'vw-appbar-actions' },
+          h('span', { className: 'vw-appbar-live', role: 'status' },
+            h('span', {
+              className: ready && visibleFrame.status === 'ready' ? 'vw-dot vw-dot-live' : 'vw-dot',
+              'aria-hidden': 'true',
+            }),
+            h('span', null, ready && visibleFrame.status === 'ready' ? t('liveStatus') : t('connectingStatus'))),
+          returning
+            ? h('span', { className: 'vw-appbar-returning', role: 'status' }, t('returning'))
+            : h('span', { className: 'vw-tab-count' }, t('interactions', { count: shownCount })),
+          h('button', {
+            type: 'button',
+            className: 'vw-appbar-button',
+            onClick: requestReturnHome,
+            'aria-disabled': returning ? 'true' : undefined,
+            'aria-label': t('closeApp'),
+            title: t('closeApp'),
+          }, h(GppCloseGlyph))))
+        : h('div', { className: 'vw-tab-header' },
           h('span', {
             className: ready && visibleFrame.status === 'ready' ? 'vw-dot vw-dot-live' : 'vw-dot',
             'aria-hidden': 'true',
@@ -662,7 +916,10 @@ window.__ModuleLoader__.load({
           h('span', { className: 'vw-tab-title', title }, title),
           h('span', { className: 'vw-tab-count' }, t('interactions', { count: shownCount })),
           h('span', { className: 'vw-sr-only', role: 'status' },
-            ready && visibleFrame.status === 'ready' ? t('liveStatus') : t('connectingStatus'))),
+            ready && visibleFrame.status === 'ready' ? t('liveStatus') : t('connectingStatus')))
+
+      return h('div', { className: 'vw-tab', 'data-viewworker-tab': view.viewId },
+        header,
         h('div', { className: 'vw-tab-body' }, tabBody))
     }
 
