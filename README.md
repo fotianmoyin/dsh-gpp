@@ -2,16 +2,11 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-> GPP is the user-facing application system of this project. ViewWorker remains the internal interface-transport layer beneath it.
+> GPP is the user-facing application system of this project, with an interface-transport layer that renders views and carries interactions.
 
 GPP is an AI-based application system. It presents an OS-style home screen in the right sidebar's **GPP** view: GPP apps are shown as icons, and users can start an app by clicking its icon or by asking the agent. Every GPP app is an executable task-list document (a Markdown application document with a runnable baseline and, when needed, persistent runtime data). The GPP home also shows a clock, system branding, the current app count, a bottom dock, and horizontally swipeable overview and app screens with page indicators.
 
-The interface-transport layer (ViewWorker) renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `gpp_events`.
-
-## Naming
-
-- **GPP** is the product, system layer, tab label, and public tool prefix (`gpp_*`).
-- ViewWorker is only the internal implementation name of the interface transport. There is no ViewWorker plugin, public tool prefix, bridge name, or legacy alias.
+The interface-transport layer renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `gpp_events`.
 
 ## Installation
 
@@ -47,7 +42,7 @@ The GPP home resource lives in [system/gpp-home.md](system/gpp-home.md). App met
 
 ## Interface transport tools (GPP names)
 
-The interface transport tools use the GPP `gpp_*` names. There are no ViewWorker tool aliases.
+The interface transport tools use the GPP `gpp_*` names.
 
 ### `gpp_render`
 
@@ -169,7 +164,7 @@ Views and their event traces are stored below `$DSH_HOME/gpp/views/<viewId>/`:
 
 GPP stores its views and app data below `$DSH_HOME/gpp/`.
 
-The current interface is carried by the `viewworker` session projection, so the GPP tab and opener remain available after a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A `viewworkerCommand` projection delivers one-shot structured commands from `gpp_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
+The current interface is carried by a session projection, so the GPP tab and opener remain available after a page reload or a Host restart without replaying the HTML. A second projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A third projection delivers one-shot structured commands from `gpp_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
 
 The GPP tab always shows the session's current interface. A new render, or an explicit open of a different interface, replaces its complete document in place, which resets page-local state such as input values, focus, scroll position, and timers. Opening the current interface and closing the tab do not reload it. Closing leaves the interface current, so the Interface opener stays available. Older views remain in storage addressable by their identifiers but have no dedicated history interface.
 

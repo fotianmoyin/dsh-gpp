@@ -101,7 +101,7 @@ app-order: 5
 
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
   assert.equal(packageJson.name, 'dsh-gpp')
-  assert.equal(packageJson.version, '2.2.0')
+  assert.equal(packageJson.version, '2.2.1')
   assert.equal(mod.name, 'gpp')
   assert.match(fs.readFileSync(path.join(root, 'client.js'), 'utf8'), /id: 'dsh-gpp'/)
   assert.match(fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8'), /name: 'dsh-gpp'/)
