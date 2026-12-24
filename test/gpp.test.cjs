@@ -158,7 +158,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.4')
-  assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.4')
+  assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.5')
 
   const home = await callTool('gpp_start', {})
   assert.equal(home.title, 'GPP')
@@ -219,6 +219,9 @@ app-order: 5
   assert.match(surveyHtml, /survey-card/)
   assert.match(surveyHtml, /startNewSurvey/)
   assert.match(surveyHtml, /start-new/)
+  assert.doesNotMatch(surveyHtml, /class="app-header"/)
+  assert.doesNotMatch(surveyHtml, /id="pageTitle"/)
+  assert.doesNotMatch(surveyHtml, /id="headerCount"/)
   let surveyMeta = readView(survey.viewId).gpp
   assert.equal(surveyMeta.kind, 'app')
   assert.equal(surveyMeta.appId, 'survey-app')

@@ -3,7 +3,7 @@ gpp-app: true
 app-id: survey-app
 app-name: 调查问卷应用
 app-title: 调查问卷
-app-version: "1.4"
+app-version: "1.5"
 app-icon: "📋"
 app-color: "#2f6fed"
 app-summary: "5 种调查模板，支持跳过、补答和历史答卷"
@@ -13,7 +13,7 @@ app-order: 10
 # 调查问卷应用
 
 > 应用 ID：survey-app
-> 文档版本：1.4
+> 文档版本：1.5
 > 保存时间：2026-12-23
 > 更新时间：2026-12-24
 > 界面标题：调查问卷
@@ -136,8 +136,7 @@ app-order: 10
 
 ### 4.1 首页 / 调查模板与已作答问卷
 
-- 页面标题：`问卷中心`。
-- 顶部显示 `5 种调查 · N 份已保存`。
+- 应用内部不再显示应用名、大标题或顶部保存数量；应用标题由 GPP 标题栏提供。首页直接从“选择一份调查”区域开始。
 - 首页首先以卡片网格展示 5 种调查模板。每张卡片至少显示：
   - 调查图标和强调色；
   - 调查标题、说明；
@@ -376,6 +375,7 @@ app-order: 10
 - `2026-12-23` v1.2：在文档末尾内嵌可运行基线 HTML 和运行数据注入标记，启动和常规重绘可直接由 `gpp_render_app` 读取，不再需要重新生成整页 HTML。界面需求与数据格式不变。
 - `2026-12-23` v1.3：加入聊天操作。基线注册 `window.gpp.onCommand`，支持开始答卷、选择答案、上一题/下一题、提交、返回修改、返回首页和查看答卷等结构化命令，并用 `gpp-command-result` 回执；手动点击与聊天操作共用同一份状态和校验。数据格式不变。
 - `2026-12-24` v1.4：新增产品体验反馈、员工满意度调查、活动反馈调查和客户服务回访；首页改为调查卡片网格，显示每类调查的标题、说明、题数和已保存答卷数量；答卷列表和详情显示所属调查；`start-new` 支持可选 `surveyId`。
+- `2026-12-24` v1.5：移除应用内部的页面标题栏和顶部保存数量，首页直接从“选择一份调查”开始；应用标题统一由 GPP 标题栏提供。
 
 ## 11. 可运行基线（HTML）
 
@@ -453,33 +453,8 @@ app-order: 10
     border-radius: 18px;
     box-shadow: var(--shadow);
   }
-  .app-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .eyebrow {
-    color: var(--accent);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-  }
-  h1 { margin: 4px 0 0; font-size: 24px; letter-spacing: -0.02em; }
   h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
-  .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
-  .header-count {
-    flex: none;
-    padding: 6px 11px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg);
-    color: var(--muted);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .view { margin-top: 18px; }
+  .view { margin-top: 0; }
   .flash {
     margin-bottom: 14px;
     padding: 11px 13px;
@@ -731,7 +706,6 @@ app-order: 10
   @media (max-width: 620px) {
     body { padding: 10px; }
     .app { padding: 16px; border-radius: 14px; }
-    h1 { font-size: 21px; }
     .survey-progress { flex-basis: 100%; }
     .survey-progress > span { text-align: left; }
     .home-hero { align-items: flex-start; }
@@ -741,15 +715,6 @@ app-order: 10
 </head>
 <body>
 <main class="app">
-  <header class="app-header">
-    <div>
-      <div class="eyebrow">调查问卷应用</div>
-      <h1 id="pageTitle">问卷中心</h1>
-      <p class="subtitle">5 种调查模板，逐题作答、可跳过；全部作答后才能进入提交页面。</p>
-    </div>
-    <div id="headerCount" class="header-count">0 份已保存</div>
-  </header>
-
   <section id="homeView" class="view">
     <div id="flash" class="flash" role="status" hidden></div>
     <div class="home-hero">
@@ -983,8 +948,6 @@ app-order: 10
     }
 
     var els = {
-      pageTitle: document.getElementById('pageTitle'),
-      headerCount: document.getElementById('headerCount'),
       flash: document.getElementById('flash'),
       homeView: document.getElementById('homeView'),
       surveyView: document.getElementById('surveyView'),
@@ -1129,7 +1092,6 @@ app-order: 10
 
     function renderHome() {
       var responses = sortedResponses();
-      els.headerCount.textContent = SURVEYS.length + ' 种调查 · ' + responses.length + ' 份已保存';
       renderFlash();
       renderSurveyCards();
       els.emptyState.hidden = responses.length > 0;
