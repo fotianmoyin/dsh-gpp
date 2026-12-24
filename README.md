@@ -24,7 +24,7 @@ GPP adds three system-level tools on top of the ViewWorker transport:
 
 ### `gpp_start`
 
-Starts GPP and renders the OS-style home screen with app icons. It discovers GPP apps in the current workspace and the apps bundled with GPP, using Markdown documents with `gpp-app: true` (legacy `viewworker-app: true` is still recognized). The home lists the survey and drawing apps from this package, plus any apps found in the workspace. Each tile shows the app's icon, title, and color from its metadata.
+Starts GPP and renders the OS-style home screen with app icons. It discovers GPP apps in the current workspace and the apps bundled with GPP, using Markdown documents with `gpp-app: true` (legacy `viewworker-app: true` is still recognized). The home lists the survey and AI canvas apps from this package, plus any apps found in the workspace. Each tile shows the app's icon, title, and color from its metadata.
 
 ### `gpp_list_apps`
 

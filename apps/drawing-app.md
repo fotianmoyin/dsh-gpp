@@ -1,191 +1,194 @@
 ---
 gpp-app: true
 app-id: drawing-app
-app-name: 绘图应用
-app-title: 绘图界面
-app-version: "1.1"
+app-name: "AI 画板"
+app-title: "AI 画板"
+app-version: "2.0"
 app-icon: "🎨"
 app-color: "#e26d3c"
-app-summary: "自由绘制、圆形与圈选删除的视觉画布"
+app-summary: "AI 负责绘制画面，用户用标记笔圈出需要修改的区域"
 app-order: 20
 ---
-
-# 绘图应用
+# AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：1.1
-> 保存时间：2026-12-23
-> 更新时间：2026-12-23
-> 界面标题：绘图界面
-> 保存时基线视图：vw_cc2d4a26-e3f0-471f-82c2-df4422b46b46
+> 文档版本：2.0
+> 保存时间：2026-12-24
+> 更新时间：2026-12-24
+> 界面标题：AI 画板
+> 保存时基线视图：无（打开时创建新视图）
 
 ## 0. 快速启动
 
-- 启动或执行本应用时，使用 `gpp_open_app`（app 传应用名、标题、ID 或文件名）读取本文档末尾内嵌的可运行基线 HTML；底层的 `gpp_render_app` 仍可使用。不要重新绘制或手工复制整份 HTML 到工具参数中。
-- 本应用启动时没有需要注入的运行数据，调用 `gpp_open_app` 时不需要 `replacements`。
-- 用户的绘制、圆形、清空和圈选操作仍按第 4 节处理；如果根据交互更新了画面，应使用 `gpp_render` 修改界面，并在用户要求保存时同步更新本文档末尾的可运行基线。
+- 使用 `gpp_open_app` 打开本应用（app 传 `AI 画板` 或 `drawing-app`），读取末尾内嵌的可运行基线。不要重新生成或手写整份 HTML。
+- 如果 `$DSH_HOME/gpp/app-data/drawing-app/artwork.json` 存在且包含合法的 `artwork` 数组，读取它，并作为 `replacements: { "artwork": [...] }` 传入 `gpp_open_app`。文件不存在或无效时省略 `replacements`，页面使用内嵌的默认 AI 画作。
+- 用户主要通过画布上的“标记笔”圈出需要调整的区域。标记只用于指示 AI，不是最终画作；页面会自动上报 GPP `gesture` 事件并额外发送 `board-annotate` 摘要事件。
+- AI 以 `gpp_command` 原地更新画作（`replace-artwork`、`add-shapes`、`remove-shapes`、`clear-artwork`、`clear-annotations`、`set-status`），不要为了普通标记重绘整页或重新生成 HTML。页面会原地刷新图形并保留用户当前视图。
+- AI 每次改变 `artwork` 后，把当前完整的 `artwork` 数组写入 `artwork.json`，使切换视图或重新打开后仍能保留画作。
+- 用户明确要求“保存为新基线”时，才把新画作同步回本文档的默认 `DEFAULT_ARTWORK` 和版本记录。
 
 ## 1. 应用目标
 
-- 提供一个可自由绘制、圈选和清理的画布界面，作为用户与 agent 之间进行视觉表达和交流的媒介。
-- 用户在画布上的绘制、工具切换、颜色选择、粗细调整、清空和圈选操作都必须能通过 GPP 被 agent 实时感知。
-- Agent 根据用户的圈选轨迹和文字说明执行操作（例如删除圈选范围内的图案），并通过 GPP 更新和展示界面。
-- 页面必须是自包含 HTML，通过 `gpp_render` 展示，并遵守 GPP 的沙箱、事件上报和自动唤醒约定。
+- 提供一个由 AI 主笔的画板：AI 在画布上绘制和修改图形，用户像看 AI 画画一样观察画面变化。
+- 用户通常只使用标记笔画圈或指示区域来说明“这里要改”，也可以直接用对话告诉 AI 想画什么、改什么。
+- 画面必须能通过 GPP 被 agent 读取和更新：用户标记产生可追踪的 gesture/摘要事件，AI 的绘制动作通过结构化命令落地。
+- 页面必须是自包含 HTML，通过 `gpp_open_app` 展示，并遵守 GPP 的沙箱、事件上报和自动唤醒约定。
 
-## 2. 当前基线（初始画面）
+## 2. 初始画面（默认 AI 画作）
 
-执行本应用时，默认以这一基线作为画布初始状态。
-
-- 逻辑画布：`900 × 560`；显示宽度占满容器，保持 `900:560` 比例。
-- 背景：白色画布，带 `40px` 网格；网格线从 `(20, 20)` 开始，线条颜色为 `rgba(23, 33, 43, 0.055)`，线宽 1。
-- 图形：
-  - 蓝色外圆：圆心 `(450, 280)`，半径 `135`；描边 `#2f6fed`，线宽 10。外圆带浅蓝径向渐变填充和蓝色外发光（阴影色 `rgba(47, 111, 237, 0.22)`，模糊 24，垂直偏移 10）。
-  - 绿色环带：半径 `88` 到 `135`；径向渐变从 `#8ee6b6` 到 `#2f9e6f`。
-  - 红色内圆：与蓝圆同心，半径 `88`；描边 `#e5484d`，线宽 8。
-  - 红色内圆内部：**不要填充颜色**，显示白色画布和网格背景。绘制外圆渐变后，应将半径 `88` 内的区域清空并恢复网格，再绘制环带和描边。
-  - 已删除区域：保存前用户用橙色圈选删除的多边形范围已从初始画面中移除，显示网格背景；原始橙色圈选线不再出现在画面中。精确范围见附录 A。这个缺口是当前基线的一部分，重新执行应用时应保留。
-- 保存时状态标签：`红圈内部已留空`。
-- 保存时默认工具：画笔；默认颜色 `#2f6fed`；默认粗细 `8`。页面内部维护圆形数量（初始 2）和笔迹数量（初始 0），用于后续状态显示。
-- 页面加载时不得主动发送任何交互事件。
+- 逻辑画布：`900 × 560`，显示宽度占满容器，保持 `900:560` 比例。
+- 默认画作是由 AI 生成的风景画：渐变天空、太阳与光晕、云、飞鸟、远山、近山、前后草地、树、带烟囱的小房子以及阴影。
+- 画作的层次顺序为：天空 → 太阳和云 → 飞鸟 → 远山和近山 → 草地 → 树和房子及其阴影。
+- 默认画作使用以下形状 ID，便于 agent 增删或替换：
+  `sky`、`sun-halo`、`sun`、`cloud-a`、`cloud-b`、`birds`、`mountains-far`、`mountains-near`、`hills-mid`、`hills-front`、`tree-shadow`、`tree-trunk`、`tree-crown-back`、`tree-crown-left`、`tree-crown-right`、`house-shadow`、`house-chimney`、`house-body`、`house-roof`、`house-door`、`house-window`。
+- 页面初始状态为 `AI 画作已就绪`；如果载入了保存的画作，状态为 `已载入保存的画作`；如果保存的是空数组，状态为 `画布为空，等待 AI 绘制`。
+- 页面加载时不得主动发送任何交互事件，也不得自动唤醒 agent。
 
 ## 3. 界面结构
 
-- 使用卡片式页面，最大宽度约 `980px`，支持浅色/暗色页面配色；画布本身固定为白底网格。
+- 使用轻量画室式页面，最大宽度约 `1040px`，支持浅色/暗色页面配色；画板本身保持浅色纸张质感，AI 画作和标记都显示在画板上。
 - 顶部标题区：
-  - 标题：`绘图界面`。
-  - 副标题：说明可以在画布上绘制，蓝圆与红圆之间的环形区域填充绿色。
-  - 右侧状态标签：初始文本为 `红圈内部已留空`；`role="status"`、`aria-live="polite"`。状态标签固定宽度约 `190px`，不换行，文本过长时截断，避免状态文字变化导致头部换行和画布位置跳动。
-- 工具栏：
-  - 工具按钮：`画笔`（默认激活）、`圆形`；使用 `aria-pressed` 表示激活状态。
-  - 颜色色块：蓝 `#2f6fed`、黑 `#17212b`、红 `#e5484d`、绿 `#2f9e6f`、橙 `#f59e0b`；当前色块有激活样式。
-  - 粗细滑块：范围 3–24，默认 8，旁边显示当前数值。
-  - `清空画布` 按钮。
-- 画布区：
-  - 主画布 `#board` 和一个叠放的预览画布；预览画布 `pointer-events: none`，不阻挡主画布接收指针事件。
-  - 主画布只在主指针、左键按下且没有进行中的操作时开始新的绘制或圆形。
-  - 画布使用 `touch-action: none`，对指针事件调用 `preventDefault()`，并支持 `pointercancel`。
-  - 画布通过设备像素比（限制在 1–2）设置实际像素尺寸，逻辑坐标仍为 `900 × 560`。
-- 底部提示：
-  - 说明画笔拖拽绘制、圆形工具拖拽或单击放置圆。
-  - 说明拖拽和圈选的路径会被记录并自动通知 agent。
-  - 说明清空画布会移除初始圆形和绿色填充。
+  - 小标题：`GPP · AI 画板`。
+  - 标题：`AI 画板`。
+  - 副标题说明 AI 负责绘制，用户只需用标记笔指出要修改的区域。
+  - 右侧状态标签，`role="status"`、`aria-live="polite"`；初始文本 `AI 画作已就绪`，宽度固定并截断过长文本，避免画板布局跳动。
+- 画板工具栏：
+  - 左侧显示 AI 画作状态点和当前形状数量。
+  - 右侧显示标记笔说明，以及唯一的用户操作按钮 `清除标记`。界面不提供用户画圆、用户调色、用户调粗细或用户清空 AI 画作的工具。
+- 画板区：
+  - 主画布是 `#boardSvg`，使用 `viewBox="0 0 900 560"`；图形层和标记层分离。
+  - 图形层显示 AI 画作，不接收指针事件。
+  - 标记层显示用户标记，不接收指针事件。
+  - 最上层是透明命中区域，接收主指针拖动；画布使用 `touch-action: none`，避免触摸滚动。
+  - 用户画笔是固定样式的标记笔：暖白描边底座 + 亮粉色标记线，和 AI 画作明确区分。
+- 底部提示：说明在画布上拖动可以圈出要调整的区域，标记不是最终画作，AI 会通过 GPP 命令更新画面。
 
 ## 4. 操作与行为
 
-### 4.1 画笔
+### 4.1 用户标记笔
 
-- 在画布上按下并拖动，以当前颜色和粗细绘制连续笔迹。
-- 按下位置绘制起点圆点，每次移动按上一采样点到新采样点绘制圆头线段。
-- 抬起或取消时提交笔迹：笔迹计数加 1，更新状态，并发送 `draw-stroke` 事件。
-- `draw-stroke` 字段：`color`、`lineWidth`、`points`（采样点数）、`boundsWidth`、`boundsHeight`（逻辑坐标范围）。
-- 自由绘制和圈选的完整路径不能只依赖 `draw-stroke` 摘要；应以 GPP 自动捕获的 `gesture` 事件为准。
+- 用户在画布上按下主指针并拖动，页面在标记层绘制连续标记；抬起或取消时结束这一笔。
+- 标记路径映射到 `900 × 560` 逻辑画布坐标。标记保存为独立的 annotation 对象，不进入 AI 的 `artwork` 数据。
+- 每次完成标记后：
+  - 标记计数加 1，状态显示 `已标记区域，等待 AI 处理`。
+  - 页面发送 `board-annotate` 应用级事件，包含标记 id、采样点数、边界和当前标记数量。
+  - GPP 同时自动捕获对应的 `gesture` 事件。`gesture` 中的完整采样路径是视觉修改请求的权威来源；`board-annotate` 是便于阅读的摘要。
+- 用户可以在同一画作上多次标记，最多保留 60 条标记；超过上限时移除最早的标记。
+- 标记层只供用户指示，不应被 AI 当成最终图形保留。AI 完成修改后应清理标记（命令默认会清理）。
 
-### 4.2 圆形
+### 4.2 清除标记
 
-- 在画布上按下后拖动，预览层实时显示虚线圆及半径标签；预览不应写入主画布。
-- 抬起时以按下点为圆心、按下点到抬起点的距离为半径，绘制带半透明填充和描边的圆。
-- 距离小于 4 逻辑像素时视为单击，使用默认半径 `80`。
-- 提交时圆形计数加 1，更新状态，并发送 `draw-circle` 事件：`color`、`lineWidth`、`radius`、`centerX`、`centerY`、`click`。
+- 用户点击 `清除标记` 会清空全部标记，状态显示 `标记已清除`。
+- 清除标记不会修改 AI 画作；按钮点击本身会被 GPP 自动捕获为 `click`。
+- 如果没有标记，点击不会产生画面变化，只显示状态提示。
 
-### 4.3 清空画布
+### 4.3 AI 绘制命令
 
-- 清空主画布并恢复空白网格，清除预览层。
-- 圆形计数和笔迹计数归零，状态显示 `画布为空`。
-- 发送 `canvas-clear` 事件：`{ "circles": 0, "strokes": 0 }`。
-- 清空会连同初始蓝/绿/红构图和当前基线画面一起清除；不会自动恢复初始构图。
+页面通过 `window.gpp.onCommand(handler)` 接受以下命令。所有命令由 agent 用 `gpp_command` 发送，AI 是画作的唯一修改者。
 
-### 4.4 工具、颜色和粗细
+| 命令 type | 其他字段 | 行为 |
+| --- | --- | --- |
+| `replace-artwork` | `shapes`: 完整形状数组；`clearAnnotations`: 可选，默认 `true` | 用新的 AI 画作替换全部图形。所有形状重新淡入显示。 |
+| `add-shapes` | `shapes`: 形状数组；`clearAnnotations`: 可选，默认 `true` | 追加 AI 形状；新形状淡入显示。id 不能与现有形状重复。 |
+| `remove-shapes` | `ids`: 要移除的形状 id 数组；`clearAnnotations`: 可选，默认 `true` | 删除指定 AI 形状，其余画作保留。 |
+| `clear-artwork` | `clearAnnotations`: 可选，默认 `true` | 清空全部 AI 形状，画布变为空白。 |
+| `clear-annotations` | — | 只清除用户标记。 |
+| `set-status` | `text`: 状态文本 | 更新状态标签，用于反馈“AI 正在绘制…”或“画作已更新”。 |
 
-- 点击工具按钮切换当前工具，并更新按钮的激活状态。
-- 点击色块切换当前颜色；点击粗细滑块/输入控件更新当前线宽。
-- 这些交互由 GPP 自动捕获为 `click`、`input`、`change` 等事件。
+- 命令失败时返回 `ok:false`，页面状态和画作保持不变；agent 根据 `data.error` 修正后重试。
+- 成功的命令返回 `message` 和 `state`，`state` 包含 `artworkCount`、`annotationCount`、`status`。
+- 命令只允许操作 AI 画作与标记，不允许脚本或外部资源。
 
-### 4.5 状态
+### 4.4 形状数据约定
 
-- 初始状态为保存时的 `红圈内部已留空`。
-- 提交笔迹或圆形后，状态按计数显示，例如 `已绘制 2 个圆、1 条笔迹`；清空后显示 `画布为空`。
-- 状态更新不得改变头部高度或画布纵向位置。
+每个形状对象至少包含 `id` 和 `type`。`id` 在整幅画作中必须唯一，长度不超过 80；命令中的形状必须提供 `id`。
 
-### 4.6 Agent 圈选操作
+- 公共字段：`fill`、`stroke`、`strokeWidth`、`opacity`、`transform`。
+- 支持的 `type`：
+  - `circle`：`cx`、`cy`、`r`。
+  - `ellipse`：`cx`、`cy`、`rx`、`ry`。
+  - `rect`：`x`、`y`、`width`、`height`、可选 `rx`。
+  - `line`：`x1`、`y1`、`x2`、`y2`。
+  - `path`：`d`（SVG 路径数据）。
+  - `text`：`x`、`y`、`text`，可选 `fontSize`、`fontWeight`、`textAnchor`、`fontFamily`。
+- 颜色支持十六进制、`rgb/rgba`、`hsl/hsla`、安全颜色名、`none`、`transparent` 和形如 `url(#gradientId)` 的页内渐变引用。页面内置渐变 `gpp-sky` 和 `gpp-sun`。
+- 未提供 `fill` 时：圆形/椭圆/矩形/路径若提供了 `stroke` 则填充为 `none`，否则为深色；线段默认只描边。未提供 `strokeWidth` 且存在描边时默认宽度为 2。建议 AI 显式提供 `fill` 和 `stroke`。
+- 单个画作最多 180 个形状；`text` 最长 200 字符。坐标使用 `900 × 560` 逻辑画布单位。
 
-- 用户会用画笔在画布上圈出某个区域，并在对话中说明要对该区域做什么。
-- Agent 必须从 GPP 的 `gesture` 事件读取完整采样路径、边界、目标显示尺寸和画布 intrinsic 尺寸，并把路径坐标映射到 `900 × 560` 画布坐标。
-- 对“删除圈住的部分”这类请求：
-  - 以圈选路径围成的闭合多边形为范围。
-  - 删除范围内原有的蓝/绿/红图案，恢复为白色网格背景。
-  - 移除用户用于圈选的橙色笔迹；该笔迹是操作标记，不属于最终画面。
-  - 保留圈选范围外的图形。
-  - 通过 `gpp_render` 更新界面。
-- 操作应基于用户实际产生的圈选数据；没有收到新的圈选事件时，不得凭空猜测新的删除范围。
+示例：
+
+```json
+{
+  "type": "add-shapes",
+  "shapes": [
+    { "id": "moon", "type": "circle", "cx": 744, "cy": 88, "r": 28, "fill": "#fff0b8", "opacity": 0.92 },
+    { "id": "roof-light", "type": "path", "d": "M660 402 Q710 360 760 402", "fill": "none", "stroke": "#fff3d6", "strokeWidth": 3 }
+  ],
+  "clearAnnotations": true
+}
+```
+
+### 4.5 AI 工作流
+
+- 收到用户标记后，agent 调用 `gpp_events` 读取 `gesture`（完整路径、边界、目标显示尺寸、画布 intrinsic 尺寸）和 `board-annotate` 摘要。
+- 结合用户文字，判断要修改的区域。执行“删除圈选范围”这类请求时，以圈选路径闭合出的区域为范围；保留区域外图形，不要凭空猜测范围。
+- 用 `gpp_command` 更新画作。可以一次 `replace-artwork` 修改整幅画，也可以用多条 `add-shapes`/`remove-shapes` 让 AI 逐步绘制并让用户看到变化。
+- 用户标记是操作指令的范围提示，不是最终画面；AI 修改后应清理标记。需要逐步绘制时，可在最后一条指令设置 `clearAnnotations: true`。
+- 修改完成后，把当前完整的 `artwork` 写入应用数据文件，并可通过 `set-status` 显示结果。
+- 调用 `gpp_events` 查看 `gpp-command-result`，只有在 `data.ok` 为 true 或收到成功回执后才向用户说明画作已更新。
+- 普通标记事件不得触发整页重绘；只有确实需要修改页面结构时才使用 `gpp_render`。
+
+### 4.6 运行数据与持久化
+
+- 画作数据目录：`$DSH_HOME/gpp/app-data/drawing-app/`。
+- 画作文件：`artwork.json`，格式为：
+
+```json
+{
+  "schemaVersion": 1,
+  "appId": "drawing-app",
+  "artwork": []
+}
+```
+
+- 打开应用时，agent 读取该文件的 `artwork` 并作为 `replacements` 传入；文件不存在时使用默认 AI 画作。
+- AI 每次修改画作后，把当前完整的 `artwork` 数组写回该文件；建议先写临时文件再重命名为 `artwork.json`，避免中断产生不完整 JSON。
+- 标记是临时的用户指示，不写入画作文件，也不需要跨视图保留。
+- 若用户明确要求保存为新的默认画面，则同步更新本文档的默认画作和版本号。
 
 ## 5. GPP 数据契约
 
-- 页面通过 `window.gpp.emit(name, data)` 发送以下应用级事件：
-  - `draw-stroke`：画笔笔迹摘要。
-  - `draw-circle`：圆形摘要。
-  - `canvas-clear`：清空画布。
-- 以上事件在 GPP 中表现为 `custom` 类型，并携带对应名称和数据。
-- GPP 自动捕获：`click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture`、`custom`。
-- 画布上的主指针拖拽必须产生 `gesture` 事件；手势数据包含：
-  - 采样点路径（最多 80 点，目标本地坐标）；
-  - 路径边界；
-  - 目标显示尺寸；
-  - canvas 的 intrinsic 尺寸；
-  - 指针类型和持续时间。
-- 手势路径是删除圈选区域等视觉操作的权威来源。页面提供的视觉语义数据（颜色、线宽、半径等）用于理解具体工具状态。
-- 页面的所有交互事件均应被 GPP 捕获并可在需要时通过 `gpp_events` 读取；新事件按 GPP 约定自动唤醒所属会话。
-- 页面加载、内部重绘或一次性状态初始化不得调用 `emit`，避免产生自动唤醒循环。
+- 页面通过 `window.gpp.emit(name, data)` 发送应用级事件：
+  - `board-annotate`：`annotationId`、`points`（采样点数）、`bounds`（`x`、`y`、`width`、`height`）、`annotationCount`、`canvas`（`width`、`height`）。
+- 以上事件在 GPP 中表现为 `custom` 类型；GPP 同时自动捕获画布上的 `gesture`、`click` 等事件。
+- 画布上的主指针拖拽必须产生 `gesture` 事件；手势数据包含完整采样路径、路径边界、目标显示尺寸、画布 intrinsic 尺寸、指针类型和持续时间。`gesture` 路径是修改区域的权威来源。
+- 页面通过 `window.gpp.onCommand(handler)` 接受第 4.3 节的命令；命令回执通过 `gpp-command-result` 事件返回。
+- 页面所有交互事件均应被 GPP 捕获并可按需读取；页面加载、内部初始化、命令处理和状态更新不得主动调用 `emit`，避免自动唤醒循环。
 
 ## 6. 验收标准
 
-- 页面能在 GPP 中加载，没有脚本错误，也没有页面加载时自动产生的事件。
-- 初始画面符合第 2 节和附录 A：
-  - 蓝色外圆、绿色环带和红色内圆均存在；
-  - 红色内圆内部没有填充颜色，显示网格；
-  - 之前的橙圈删除缺口存在且位置正确；
-  - 橙色圈选线不存在。
-- 画笔、圆形、颜色、粗细和清空功能按第 4 节工作。
-- 画布上的拖拽产生包含完整路径的 `gesture` 事件；圈选删除可以据此准确执行。
-- 页面主动事件与第 5 节一致，且可以被读取和自动唤醒。
-- 状态文字变化不会导致头部换行或画布位移。
-- 页面完全自包含，不依赖外部资源，并适配 GPP 沙箱。
+- 打开后显示由 AI 绘制的初始风景画；界面没有用户画圆、用户调色、粗细或清空 AI 画作的工具。
+- 用户只能在画布上用标记笔圈出区域，并可点击清除标记；标记样式与 AI 画作明显不同。
+- 用户完成标记后，GPP 能读取到 gesture 路径和 `board-annotate` 摘要；页面不会主动重绘。
+- AI 可以通过 `gpp_command` 的 `replace-artwork`、`add-shapes`、`remove-shapes` 修改画作，页面原地更新；新形状有淡入反馈；成功后返回状态。
+- 页面在浅色和暗色页面环境中都可读，标记在彩色画作上清晰可见。
+- 画作可通过 `artwork.json` 在切换视图或重新打开后保留。
+- 页面加载时没有自动事件。
 
-## 7. 保存时实现参考
+## 7. 实现参考
 
-- 保存时的基线视图 ID：`vw_cc2d4a26-e3f0-471f-82c2-df4422b46b46`。
-- 该视图保存时有 4 条历史交互事件，事件游标为 4；视觉基线是本文档第 2 节。
-- 保存时的完整页面 HTML 位于 `$DSH_HOME/gpp/views/vw_cc2d4a26-e3f0-471f-82c2-df4422b46b46/meta.json` 的 `html` 字段。它只作为精确对照参考；如果该视图后续被更新，HTML 也会随之变化。
-- 本文档附录 B 内嵌了同一可运行基线，供当前和其他环境直接启动，不依赖本机的视图文件。
-- 未来重新执行时，应优先使用本文档附录 B 内嵌的可运行基线，而不是依赖某个视图的当前状态或重新生成页面。
+- 基线视图：无固定视图 ID；由 `gpp_open_app` 首次打开时创建。
+- 画布：`#boardSvg` 的 viewBox 为 `0 0 900 560`；AI 图形层为 `#artworkLayer`，标记层为 `#annotationLayer`，透明命中层为 `#hitArea`。
+- 默认画作和内置渐变位于末尾可运行基线中。默认画作的形状 ID 见第 2 节。
+- 应用数据默认路径：`$DSH_HOME/gpp/app-data/drawing-app/artwork.json`。
+- 页面不依赖 localStorage、sessionStorage、Cookie 或网络请求；全部图形由页内 JavaScript 生成。
 
 ## 8. 版本记录
 
-- `2026-12-23` v1.0：首次将绘图应用保存为应用需求文档。包含画笔/圆形工具、颜色、粗细、清空、GPP 交互捕获、红圈内部留空和先前橙圈删除缺口。
-- `2026-12-23` v1.1：在文档末尾内嵌可运行基线 HTML；启动可直接由 `gpp_render_app` 读取，不再需要重新生成整页 HTML。界面需求不变。
+- `2026-12-24` v2.0：重做为 AI 画板。移除用户画圆、调色、粗细和清空画作工具；新增 AI 形状引擎、标记笔、AI 绘制命令和运行数据持久化。
+- `2026-12-23` v1.1：原用户绘图工具版本（已由 v2.0 取代）。
 
-## 附录 A：当前删除缺口多边形（逻辑坐标，`900 × 560`）
-
-以下 80 个点按顺序组成闭合多边形；多边形内部为已删除区域。该数据来自保存前用户界面上的橙色圈选轨迹。
-
-```json
-[
-  [628.2, 221.8], [622.6, 220.4], [617.9, 220.4], [612, 220.4], [604.9, 220.4], [601.4, 220.4], [596.7, 220.4], [590.8, 220.4],
-  [587.2, 220.4], [581.3, 220.4], [575.5, 220.4], [569.6, 220.4], [564.9, 221.8], [559, 224.1], [550.7, 226.3], [546, 226.3],
-  [541.3, 228.7], [535.4, 230], [531.9, 231], [528.3, 233.5], [524.8, 235.9], [521.3, 236.9], [517.7, 239.4], [513, 241.8],
-  [509.5, 246.4], [502.4, 249.9], [498.9, 253.6], [496.5, 255.8], [495.4, 260.5], [491.8, 265.3], [488.3, 272.3], [485.9, 278.2],
-  [483.6, 280.7], [483.6, 284], [483.6, 291.1], [483.6, 295.8], [483.6, 299.4], [483.6, 304.2], [483.6, 311.1], [483.6, 316],
-  [487.1, 324.2], [489.5, 328.8], [493, 332.3], [498.9, 337.2], [501.2, 339.6], [507.1, 340.6], [510.7, 341.9], [514.2, 341.9],
-  [517.7, 341.9], [523.6, 341.9], [534.2, 341.9], [543.7, 341.9], [550.7, 340.6], [562.5, 337.2], [567.2, 334.7], [574.3, 333.7],
-  [581.3, 332.3], [586.1, 330.1], [588.4, 326.5], [592, 324.2], [597.8, 318.4], [604.9, 314.7], [613.2, 307.6], [616.7, 305.3],
-  [621.4, 299.4], [628.5, 291.1], [634.4, 286.6], [635.5, 283], [637.9, 280.7], [640.2, 275.8], [640.2, 272.3], [640.2, 268.9],
-  [641.4, 265.3], [642.6, 261.7], [642.6, 258.1], [642.6, 254.6], [642.6, 251.2], [642.6, 247.7], [642.6, 241.8], [632, 230]
-]
-```
-
-## 附录 B：可运行基线（HTML）
-
-- 本节的 HTML 是保存时的可运行界面基线，包含第 2 节和第 7 节所述的初始构图。启动时由 `gpp_render_app` 直接读取，不需要重新生成。
-- 如果界面需求或用户要求保存的画面发生变化，应同步更新本节基线。
+## 9. 可运行基线（HTML）
 
 <!-- gpp-runtime-html:start -->
 ```html
@@ -194,30 +197,36 @@ app-order: 20
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>绘图界面</title>
+<title>AI 画板</title>
 <style>
   :root {
     color-scheme: light;
-    --bg: #eef2f8;
-    --card: #ffffff;
-    --text: #17212b;
-    --muted: #5d6a78;
-    --border: #dbe2ec;
-    --accent: #2f6fed;
-    --accent-soft: rgba(47, 111, 237, 0.10);
-    --shadow: 0 12px 30px rgba(29, 45, 74, 0.12);
+    --page: #f4f0e9;
+    --panel: #fffdf8;
+    --panel-soft: #f8f2e7;
+    --ink: #1f242b;
+    --muted: #6f7682;
+    --line: #e6dccd;
+    --accent: #e26d3c;
+    --accent-soft: rgba(226, 109, 60, 0.12);
+    --marker: #ff3d6e;
+    --board-edge: #e8dfd2;
+    --shadow: 0 18px 50px rgba(86, 62, 36, 0.14);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
-      --bg: #0d1117;
-      --card: #161b22;
-      --text: #e6edf3;
-      --muted: #9aa7b5;
-      --border: #2b3440;
-      --accent: #79a8ff;
-      --accent-soft: rgba(121, 168, 255, 0.12);
-      --shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+      --page: #14171c;
+      --panel: #1c2027;
+      --panel-soft: #232832;
+      --ink: #eef2f6;
+      --muted: #9ca5b2;
+      --line: #323a45;
+      --accent: #ff8a57;
+      --accent-soft: rgba(255, 138, 87, 0.14);
+      --marker: #ff5a82;
+      --board-edge: #3a3f48;
+      --shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
     }
   }
   * { box-sizing: border-box; }
@@ -225,563 +234,734 @@ app-order: 20
   body {
     margin: 0;
     padding: 18px;
-    background: var(--bg);
-    color: var(--text);
-    font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(circle at 15% 0%, var(--accent-soft), transparent 32rem),
+      var(--page);
+    color: var(--ink);
+    font: 14px/1.55 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   }
-  .app {
-    max-width: 980px;
-    margin: 0 auto;
-    padding: 20px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    box-shadow: var(--shadow);
-  }
-  .header {
+  button { font: inherit; }
+  .workspace { max-width: 1040px; margin: 0 auto; }
+  .topbar {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: 18px;
     flex-wrap: wrap;
   }
-  h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
-  .subtitle { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+  .eyebrow {
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  h1 { margin: 4px 0 0; font-size: 28px; letter-spacing: -0.02em; }
+  .subtitle {
+    margin: 6px 0 0;
+    max-width: 590px;
+    color: var(--muted);
+    font-size: 13px;
+  }
   .status {
     flex: none;
-    width: 190px;
-    margin-left: auto;
+    min-width: 176px;
+    max-width: 300px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 12px;
     text-align: center;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding: 7px 11px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-size: 13px;
-    white-space: nowrap;
   }
-  .toolbar {
+  .studio {
+    margin-top: 18px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+  }
+  .studio-bar {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 10px 14px;
-    margin: 14px 0 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--bg);
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 2px 4px 12px;
   }
-  .group { display: flex; align-items: center; gap: 6px; }
-  .colors { gap: 7px; }
-  .grow { flex: 1 1 18px; }
-  .tool {
-    padding: 7px 12px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    cursor: pointer;
+  .art-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
   }
-  .tool:hover { background: var(--accent-soft); }
-  .tool.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #ffffff;
-  }
-  .swatch {
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 2px solid var(--card);
+  .art-meta strong { color: var(--ink); }
+  .ai-pulse {
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    background: var(--swatch);
-    box-shadow: 0 0 0 1px var(--border);
-    cursor: pointer;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
   }
-  .swatch:hover { transform: scale(1.08); }
-  .swatch.active {
-    border-color: var(--text);
-    box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--accent);
+  .count { color: var(--muted); }
+  .mark-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
-  .size { color: var(--muted); font-size: 13px; }
-  .size input { width: 110px; accent-color: var(--accent); }
-  .clear {
+  .marker-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel-soft);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .mark-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--marker);
+    box-shadow: 0 0 0 3px rgba(255, 61, 110, 0.15);
+  }
+  .clear-button {
+    border: 1px solid var(--line);
+    border-radius: 999px;
     padding: 7px 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
     background: transparent;
-    color: var(--text);
-    font: inherit;
+    color: var(--ink);
     cursor: pointer;
+    font-size: 12px;
   }
-  .clear:hover { border-color: #e5484d; color: #e5484d; }
-  .tool:focus-visible, .swatch:focus-visible, .clear:focus-visible, .size input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .canvas-wrap {
+  .clear-button:hover { border-color: var(--accent); color: var(--accent); }
+  .clear-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .board-frame {
     position: relative;
-    border: 1px solid var(--border);
-    border-radius: 12px;
     overflow: hidden;
-    background: #ffffff;
-    box-shadow: inset 0 1px 2px rgba(23, 33, 43, 0.04);
+    border: 1px solid var(--board-edge);
+    border-radius: 18px;
+    background: #fffdf8;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+    aspect-ratio: 900 / 560;
   }
-  .canvas {
+  #boardSvg {
     display: block;
     width: 100%;
-    height: auto;
-    aspect-ratio: 900 / 560;
-    touch-action: none;
-  }
-  #board { cursor: crosshair; }
-  #preview {
-    position: absolute;
-    inset: 0;
-    width: 100%;
     height: 100%;
-    pointer-events: none;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
   }
-  .hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+  .hint {
+    margin: 10px 2px 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .ai-shape-new { animation: ai-reveal 0.44s ease-out both; }
+  @keyframes ai-reveal {
+    from { opacity: 0; filter: blur(3px); }
+    to { opacity: 1; filter: blur(0); }
+  }
+  @media (max-width: 620px) {
+    body { padding: 10px; }
+    .studio { padding: 10px; border-radius: 18px; }
+    h1 { font-size: 23px; }
+    .status { width: 100%; max-width: none; text-align: left; }
+    .studio-bar { align-items: flex-start; }
+    .marker-chip { width: 100%; justify-content: flex-start; }
+  }
 </style>
 </head>
 <body>
-<main class="app">
-  <div class="header">
+<main class="workspace">
+  <header class="topbar">
     <div>
-      <h1>绘图界面</h1>
-      <p class="subtitle">选择工具后在画布上绘制，蓝色外圆与红色内圆之间的环形区域已经填充绿色。</p>
+      <div class="eyebrow">GPP · AI 画板</div>
+      <h1 id="pageTitle">AI 画板</h1>
+      <p class="subtitle">AI 负责绘制画面。你只需用标记笔圈出想调整的区域，AI 会读取标记并修改画作。</p>
     </div>
-    <div id="status" class="status" role="status" aria-live="polite">红圈内部已留空</div>
-  </div>
-  <div class="toolbar" role="toolbar" aria-label="绘图工具">
-    <div class="group">
-      <button id="brushTool" class="tool active" type="button" data-tool="brush" aria-pressed="true">画笔</button>
-      <button id="circleTool" class="tool" type="button" data-tool="circle" aria-pressed="false">圆形</button>
+    <div id="status" class="status" role="status" aria-live="polite">AI 画作已就绪</div>
+  </header>
+
+  <section class="studio" aria-labelledby="pageTitle">
+    <div class="studio-bar">
+      <div class="art-meta">
+        <span class="ai-pulse" aria-hidden="true"></span>
+        <strong>AI 画作</strong>
+        <span id="shapeCount" class="count"></span>
+      </div>
+      <div class="mark-tools">
+        <span class="marker-chip"><span class="mark-dot" aria-hidden="true"></span>标记笔 · 圈出需要修改的区域</span>
+        <button id="clearMarks" class="clear-button" type="button">清除标记</button>
+      </div>
     </div>
-    <div class="group colors" aria-label="颜色">
-      <button id="color-blue" class="swatch active" type="button" data-color="#2f6fed" style="--swatch: #2f6fed" aria-label="蓝色" title="蓝色"></button>
-      <button id="color-ink" class="swatch" type="button" data-color="#17212b" style="--swatch: #17212b" aria-label="黑色" title="黑色"></button>
-      <button id="color-red" class="swatch" type="button" data-color="#e5484d" style="--swatch: #e5484d" aria-label="红色" title="红色"></button>
-      <button id="color-green" class="swatch" type="button" data-color="#2f9e6f" style="--swatch: #2f9e6f" aria-label="绿色" title="绿色"></button>
-      <button id="color-orange" class="swatch" type="button" data-color="#f59e0b" style="--swatch: #f59e0b" aria-label="橙色" title="橙色"></button>
+
+    <div class="board-frame">
+      <svg id="boardSvg" viewBox="0 0 900 560" role="img" aria-label="AI 画布">
+        <defs>
+          <linearGradient id="gpp-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8f3ff"/>
+            <stop offset="1" stop-color="#f8ecdf"/>
+          </linearGradient>
+          <radialGradient id="gpp-sun" cx="38%" cy="38%" r="74%">
+            <stop offset="0" stop-color="#ffe7a4"/>
+            <stop offset="1" stop-color="#ff9b42"/>
+          </radialGradient>
+        </defs>
+        <g id="artworkLayer" pointer-events="none"></g>
+        <g id="annotationLayer" pointer-events="none"></g>
+        <rect id="hitArea" x="0" y="0" width="900" height="560" fill="transparent" pointer-events="all"></rect>
+      </svg>
     </div>
-    <div class="group size">
-      <label for="size">粗细</label>
-      <input id="size" type="range" min="3" max="24" value="8" step="1">
-      <span id="sizeValue">8</span>
-    </div>
-    <div class="grow"></div>
-    <button id="clear" class="clear" type="button">清空画布</button>
-  </div>
-  <div class="canvas-wrap">
-    <canvas id="board" class="canvas" width="900" height="560" role="img" aria-label="绘图画布"></canvas>
-    <canvas id="preview" class="canvas" width="900" height="560" aria-hidden="true"></canvas>
-  </div>
-  <p class="hint">画笔工具拖拽绘制；圆形工具拖拽确定大小，单击可放置一个圆。拖拽和圈选的路径会记录坐标并自动通知我；清空画布会移除初始圆形和绿色填充。</p>
+
+    <p class="hint">在画布上拖动，像用笔一样圈出想改的地方。标记只用于指示，不会成为最终画作；AI 会通过 GPP 命令更新画面。</p>
+  </section>
 </main>
 <script>
   (function () {
-    var W = 900;
-    var H = 560;
-    var DPR = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    var board = document.getElementById('board');
-    var preview = document.getElementById('preview');
-    var status = document.getElementById('status');
-    var brushSize = 8;
-    var currentColor = '#2f6fed';
-    var currentTool = 'brush';
-    var circleCount = 2;
-    var strokeCount = 0;
-    var active = null;
-    var eraseOutline = [
-      [628.2, 221.8], [622.6, 220.4], [617.9, 220.4], [612, 220.4], [604.9, 220.4], [601.4, 220.4], [596.7, 220.4], [590.8, 220.4],
-      [587.2, 220.4], [581.3, 220.4], [575.5, 220.4], [569.6, 220.4], [564.9, 221.8], [559, 224.1], [550.7, 226.3], [546, 226.3],
-      [541.3, 228.7], [535.4, 230], [531.9, 231], [528.3, 233.5], [524.8, 235.9], [521.3, 236.9], [517.7, 239.4], [513, 241.8],
-      [509.5, 246.4], [502.4, 249.9], [498.9, 253.6], [496.5, 255.8], [495.4, 260.5], [491.8, 265.3], [488.3, 272.3], [485.9, 278.2],
-      [483.6, 280.7], [483.6, 284], [483.6, 291.1], [483.6, 295.8], [483.6, 299.4], [483.6, 304.2], [483.6, 311.1], [483.6, 316],
-      [487.1, 324.2], [489.5, 328.8], [493, 332.3], [498.9, 337.2], [501.2, 339.6], [507.1, 340.6], [510.7, 341.9], [514.2, 341.9],
-      [517.7, 341.9], [523.6, 341.9], [534.2, 341.9], [543.7, 341.9], [550.7, 340.6], [562.5, 337.2], [567.2, 334.7], [574.3, 333.7],
-      [581.3, 332.3], [586.1, 330.1], [588.4, 326.5], [592, 324.2], [597.8, 318.4], [604.9, 314.7], [613.2, 307.6], [616.7, 305.3],
-      [621.4, 299.4], [628.5, 291.1], [634.4, 286.6], [635.5, 283], [637.9, 280.7], [640.2, 275.8], [640.2, 272.3], [640.2, 268.9],
-      [641.4, 265.3], [642.6, 261.7], [642.6, 258.1], [642.6, 254.6], [642.6, 251.2], [642.6, 247.7], [642.6, 241.8], [632, 230]
+    // APP_DATA_START
+    var INJECTED_ARTWORK = /*__GPP_DATA_START__:artwork*/null/*__GPP_DATA_END__:artwork*/;
+    // APP_DATA_END
+
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var VIEW_W = 900;
+    var VIEW_H = 560;
+    var MAX_SHAPES = 180;
+    var MAX_ANNOTATIONS = 60;
+    var MARKER_COLOR = '#ff3d6e';
+
+    var DEFAULT_ARTWORK = [
+      { id: 'sky', type: 'rect', x: 0, y: 0, width: 900, height: 560, fill: 'url(#gpp-sky)' },
+      { id: 'sun-halo', type: 'circle', cx: 700, cy: 132, r: 102, fill: '#ffcf8a', opacity: 0.28 },
+      { id: 'sun', type: 'circle', cx: 700, cy: 132, r: 64, fill: 'url(#gpp-sun)' },
+      { id: 'cloud-a', type: 'path', d: 'M92 139 C92 119 110 102 132 102 C138 84 157 72 178 72 C196 72 212 83 219 99 C239 95 260 108 262 128 C276 131 286 141 286 151 L92 151 Z', fill: 'rgba(255, 255, 255, 0.76)' },
+      { id: 'cloud-b', type: 'path', d: 'M500 82 C506 66 522 55 540 55 C551 41 570 33 589 33 C612 33 631 49 638 70 C659 68 677 83 680 102 L500 102 Z', fill: 'rgba(255, 255, 255, 0.62)' },
+      { id: 'birds', type: 'path', d: 'M310 122 C320 112 330 112 340 122 C350 112 360 112 370 122 M400 92 C407 85 414 85 421 92 C428 85 435 85 442 92', fill: 'none', stroke: '#455a75', strokeWidth: 3, opacity: 0.62 },
+      { id: 'mountains-far', type: 'path', d: 'M0 382 L132 240 L232 320 L374 184 L498 326 L642 232 L772 346 L900 276 L900 560 L0 560 Z', fill: '#a9c2dc', opacity: 0.72 },
+      { id: 'mountains-near', type: 'path', d: 'M0 430 L160 302 L312 408 L482 304 L628 430 L760 350 L900 432 L900 560 L0 560 Z', fill: '#7892b2', opacity: 0.85 },
+      { id: 'hills-mid', type: 'path', d: 'M0 450 C150 392 300 412 444 448 C600 486 744 416 900 446 L900 560 L0 560 Z', fill: '#8ab89b' },
+      { id: 'hills-front', type: 'path', d: 'M0 506 C160 458 320 478 482 506 C640 534 770 484 900 500 L900 560 L0 560 Z', fill: '#5e9d79' },
+      { id: 'tree-shadow', type: 'ellipse', cx: 228, cy: 500, rx: 76, ry: 12, fill: 'rgba(30, 80, 50, 0.18)' },
+      { id: 'tree-trunk', type: 'rect', x: 208, y: 400, width: 20, height: 88, rx: 6, fill: '#6b4a36' },
+      { id: 'tree-crown-back', type: 'circle', cx: 222, cy: 386, r: 48, fill: '#3f8f68' },
+      { id: 'tree-crown-left', type: 'circle', cx: 188, cy: 408, r: 34, fill: '#4da477' },
+      { id: 'tree-crown-right', type: 'circle', cx: 256, cy: 408, r: 36, fill: '#2e7c59' },
+      { id: 'house-shadow', type: 'ellipse', cx: 714, cy: 504, rx: 92, ry: 12, fill: 'rgba(70, 55, 40, 0.18)' },
+      { id: 'house-chimney', type: 'rect', x: 752, y: 360, width: 18, height: 48, fill: '#9c6a47' },
+      { id: 'house-body', type: 'rect', x: 650, y: 408, width: 124, height: 94, rx: 6, fill: '#f7e2bd', stroke: '#a77a4e', strokeWidth: 4 },
+      { id: 'house-roof', type: 'path', d: 'M626 414 L712 348 L798 414 Z', fill: '#c75f47', stroke: '#8b3d2f', strokeWidth: 3 },
+      { id: 'house-door', type: 'rect', x: 700, y: 446, width: 32, height: 56, rx: 4, fill: '#8a5b3d' },
+      { id: 'house-window', type: 'rect', x: 750, y: 442, width: 28, height: 26, rx: 3, fill: '#a8d7f2', stroke: '#7d593c', strokeWidth: 3 }
     ];
 
-    board.width = Math.round(W * DPR);
-    board.height = Math.round(H * DPR);
-    preview.width = board.width;
-    preview.height = board.height;
-    var bctx = board.getContext('2d');
-    var pctx = preview.getContext('2d');
-    bctx.scale(DPR, DPR);
-    pctx.scale(DPR, DPR);
+    var boardSvg = document.getElementById('boardSvg');
+    var artworkLayer = document.getElementById('artworkLayer');
+    var annotationLayer = document.getElementById('annotationLayer');
+    var statusEl = document.getElementById('status');
+    var shapeCountEl = document.getElementById('shapeCount');
+    var clearMarksButton = document.getElementById('clearMarks');
 
-    function emit(name, data) {
-      if (window.gpp && typeof window.gpp.emit === 'function') {
-        window.gpp.emit(name, data);
+    var state = {
+      artwork: [],
+      annotations: [],
+      status: 'AI 画作已就绪',
+      drawing: null,
+      markSerial: 0,
+      shapeSerial: 0
+    };
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function finiteNumber(value) {
+      if (typeof value === 'number' && isFinite(value)) return value;
+      if (typeof value === 'string' && value.trim() !== '') {
+        var parsed = Number(value);
+        if (isFinite(parsed)) return parsed;
+      }
+      return null;
+    }
+
+    function cleanPaint(value) {
+      if (typeof value !== 'string') return null;
+      var text = value.trim();
+      if (text === '') return null;
+      if (/^(?:#[0-9a-fA-F]{3,8}|none|transparent|currentColor)$/i.test(text)) return text;
+      if (/^[a-zA-Z]+$/.test(text)) return text;
+      if (/^(?:rgb|rgba|hsl|hsla)\([0-9a-zA-Z.,%\s+\-/]+\)$/.test(text)) return text;
+      if (/^url\(#[-a-zA-Z0-9_]+\)$/.test(text)) return text;
+      return null;
+    }
+
+    function normalizeShapes(value, options) {
+      if (!Array.isArray(value)) throw new Error('artwork 必须是形状数组');
+      if (value.length > MAX_SHAPES) throw new Error('形状数量超过 ' + MAX_SHAPES + ' 个');
+      var settings = options || {};
+      var used = new Set(settings.reserved ? settings.reserved : []);
+      var result = [];
+      for (var index = 0; index < value.length; index += 1) {
+        var raw = value[index];
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          if (settings.strict) throw new Error('第 ' + (index + 1) + ' 个形状格式无效');
+          continue;
+        }
+        var shape = normalizeShape(raw, index, used, settings);
+        if (shape !== null) {
+          used.add(shape.id);
+          result.push(shape);
+        }
+      }
+      return result;
+    }
+
+    function normalizeShape(raw, index, used, options) {
+      var type = typeof raw.type === 'string' ? raw.type : '';
+      if (['circle', 'ellipse', 'rect', 'line', 'path', 'text'].indexOf(type) === -1) {
+        if (options.strict) throw new Error('第 ' + (index + 1) + ' 个形状的 type 无效');
+        return null;
+      }
+      var id = typeof raw.id === 'string' ? raw.id.trim() : '';
+      if (id === '') {
+        if (!options.autoId) {
+          if (options.strict) throw new Error('第 ' + (index + 1) + ' 个形状缺少 id');
+          return null;
+        }
+        do {
+          state.shapeSerial += 1;
+          id = 'ai-' + state.shapeSerial;
+        } while (used.has(id));
+      }
+      if (id.length > 80) id = id.slice(0, 80);
+      if (used.has(id)) {
+        if (options.strict) throw new Error('形状 id 重复：' + id);
+        if (!options.autoId) return null;
+        do {
+          state.shapeSerial += 1;
+          id = 'ai-' + state.shapeSerial;
+        } while (used.has(id));
+      }
+
+      var shape = { id: id, type: type };
+      var fill = cleanPaint(raw.fill);
+      var stroke = cleanPaint(raw.stroke);
+      var strokeWidth = finiteNumber(raw.strokeWidth);
+      var opacity = finiteNumber(raw.opacity);
+      if (typeof raw.transform === 'string' && raw.transform.trim() !== '' && raw.transform.length <= 220) {
+        shape.transform = raw.transform.trim();
+      }
+      if (opacity !== null) shape.opacity = clamp(opacity, 0, 1);
+      if (strokeWidth !== null && strokeWidth > 0) shape.strokeWidth = Math.min(strokeWidth, 80);
+
+      function invalid(message) {
+        if (options.strict) throw new Error(message);
+        return null;
+      }
+
+      if (type === 'circle') {
+        var r = finiteNumber(raw.r);
+        if (r === null || r <= 0) return invalid('圆形 ' + id + ' 的 r 无效');
+        shape.cx = finiteNumber(raw.cx) === null ? 0 : finiteNumber(raw.cx);
+        shape.cy = finiteNumber(raw.cy) === null ? 0 : finiteNumber(raw.cy);
+        shape.r = r;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+      } else if (type === 'ellipse') {
+        var rx = finiteNumber(raw.rx);
+        var ry = finiteNumber(raw.ry);
+        if (rx === null || ry === null || rx <= 0 || ry <= 0) return invalid('椭圆 ' + id + ' 的半径无效');
+        shape.cx = finiteNumber(raw.cx) === null ? 0 : finiteNumber(raw.cx);
+        shape.cy = finiteNumber(raw.cy) === null ? 0 : finiteNumber(raw.cy);
+        shape.rx = rx;
+        shape.ry = ry;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+      } else if (type === 'rect') {
+        var width = finiteNumber(raw.width);
+        var height = finiteNumber(raw.height);
+        if (width === null || height === null || width <= 0 || height <= 0) return invalid('矩形 ' + id + ' 的宽高无效');
+        shape.x = finiteNumber(raw.x) === null ? 0 : finiteNumber(raw.x);
+        shape.y = finiteNumber(raw.y) === null ? 0 : finiteNumber(raw.y);
+        shape.width = width;
+        shape.height = height;
+        var radius = finiteNumber(raw.rx);
+        if (radius !== null && radius > 0) shape.rx = radius;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+      } else if (type === 'line') {
+        shape.x1 = finiteNumber(raw.x1) === null ? 0 : finiteNumber(raw.x1);
+        shape.y1 = finiteNumber(raw.y1) === null ? 0 : finiteNumber(raw.y1);
+        shape.x2 = finiteNumber(raw.x2) === null ? 0 : finiteNumber(raw.x2);
+        shape.y2 = finiteNumber(raw.y2) === null ? 0 : finiteNumber(raw.y2);
+        shape.fill = 'none';
+        shape.stroke = stroke !== null ? stroke : '#1f2933';
+        if (shape.strokeWidth === undefined) shape.strokeWidth = 2;
+      } else if (type === 'path') {
+        if (typeof raw.d !== 'string' || raw.d.trim() === '') return invalid('路径 ' + id + ' 的 d 无效');
+        shape.d = raw.d;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+        if (stroke !== null && shape.strokeWidth === undefined) shape.strokeWidth = 2;
+      } else if (type === 'text') {
+        var label = typeof raw.text === 'string' ? raw.text.trim() : '';
+        if (label === '') return invalid('文字 ' + id + ' 的 text 为空');
+        shape.x = finiteNumber(raw.x) === null ? 0 : finiteNumber(raw.x);
+        shape.y = finiteNumber(raw.y) === null ? 0 : finiteNumber(raw.y);
+        shape.text = label.slice(0, 200);
+        var fontSize = finiteNumber(raw.fontSize);
+        shape.fontSize = fontSize !== null && fontSize > 0 ? Math.min(fontSize, 160) : 24;
+        if (typeof raw.fontWeight === 'string' && raw.fontWeight.length <= 20) shape.fontWeight = raw.fontWeight;
+        if (typeof raw.fontFamily === 'string' && raw.fontFamily.trim() !== '' && raw.fontFamily.length <= 80) shape.fontFamily = raw.fontFamily.trim();
+        if (raw.textAnchor === 'start' || raw.textAnchor === 'middle' || raw.textAnchor === 'end') shape.textAnchor = raw.textAnchor;
+        shape.fill = fill !== null ? fill : '#1f2933';
+        shape.stroke = stroke !== null ? stroke : 'none';
+      }
+      return shape;
+    }
+
+    function shapeElement(shape) {
+      var element = document.createElementNS(SVG_NS, shape.type);
+      element.setAttribute('data-shape-id', shape.id);
+      element.setAttribute('class', 'ai-shape');
+
+      if (shape.type === 'circle') {
+        element.setAttribute('cx', String(shape.cx));
+        element.setAttribute('cy', String(shape.cy));
+        element.setAttribute('r', String(shape.r));
+      } else if (shape.type === 'ellipse') {
+        element.setAttribute('cx', String(shape.cx));
+        element.setAttribute('cy', String(shape.cy));
+        element.setAttribute('rx', String(shape.rx));
+        element.setAttribute('ry', String(shape.ry));
+      } else if (shape.type === 'rect') {
+        element.setAttribute('x', String(shape.x));
+        element.setAttribute('y', String(shape.y));
+        element.setAttribute('width', String(shape.width));
+        element.setAttribute('height', String(shape.height));
+        if (shape.rx !== undefined) element.setAttribute('rx', String(shape.rx));
+      } else if (shape.type === 'line') {
+        element.setAttribute('x1', String(shape.x1));
+        element.setAttribute('y1', String(shape.y1));
+        element.setAttribute('x2', String(shape.x2));
+        element.setAttribute('y2', String(shape.y2));
+        element.setAttribute('stroke-linecap', 'round');
+      } else if (shape.type === 'path') {
+        element.setAttribute('d', shape.d);
+        element.setAttribute('stroke-linecap', 'round');
+        element.setAttribute('stroke-linejoin', 'round');
+      } else if (shape.type === 'text') {
+        element.setAttribute('x', String(shape.x));
+        element.setAttribute('y', String(shape.y));
+        element.setAttribute('font-size', String(shape.fontSize));
+        if (shape.fontWeight !== undefined) element.setAttribute('font-weight', shape.fontWeight);
+        if (shape.fontFamily !== undefined) element.setAttribute('font-family', shape.fontFamily);
+        if (shape.textAnchor !== undefined) element.setAttribute('text-anchor', shape.textAnchor);
+        element.textContent = shape.text;
+      }
+
+      if (shape.fill !== undefined) element.setAttribute('fill', shape.fill);
+      if (shape.stroke !== undefined) element.setAttribute('stroke', shape.stroke);
+      if (shape.strokeWidth !== undefined) element.setAttribute('stroke-width', String(shape.strokeWidth));
+      if (shape.opacity !== undefined) element.setAttribute('opacity', String(shape.opacity));
+      if (shape.transform !== undefined) element.setAttribute('transform', shape.transform);
+      return element;
+    }
+
+    function renderArtwork(animateIds) {
+      artworkLayer.textContent = '';
+      state.artwork.forEach(function (shape) {
+        var element = shapeElement(shape);
+        if (animateIds && animateIds.has(shape.id)) element.classList.add('ai-shape-new');
+        artworkLayer.appendChild(element);
+      });
+      updateMeta();
+    }
+
+    function updateMeta() {
+      shapeCountEl.textContent = state.artwork.length === 0
+        ? '等待 AI 绘制'
+        : state.artwork.length + ' 个形状';
+      clearMarksButton.textContent = state.annotations.length > 0
+        ? '清除标记 (' + state.annotations.length + ')'
+        : '清除标记';
+    }
+
+    function setStatus(text) {
+      state.status = String(text).slice(0, 160);
+      statusEl.textContent = state.status;
+    }
+
+    function clearAnnotations() {
+      state.annotations = [];
+      state.drawing = null;
+      annotationLayer.textContent = '';
+      updateMeta();
+    }
+
+    function annotationPath(points) {
+      if (!points || points.length === 0) return '';
+      var round = function (value) { return Math.round(value * 10) / 10; };
+      var text = 'M ' + round(points[0].x) + ' ' + round(points[0].y);
+      if (points.length === 1) {
+        text += ' L ' + round(points[0].x + 0.1) + ' ' + round(points[0].y);
+        return text;
+      }
+      for (var index = 1; index < points.length; index += 1) {
+        text += ' L ' + round(points[index].x) + ' ' + round(points[index].y);
+      }
+      return text;
+    }
+
+    function createAnnotationGroup(points, id) {
+      var group = document.createElementNS(SVG_NS, 'g');
+      group.setAttribute('data-annotation-id', id);
+      var halo = document.createElementNS(SVG_NS, 'path');
+      halo.setAttribute('fill', 'none');
+      halo.setAttribute('stroke', 'rgba(255, 255, 255, 0.68)');
+      halo.setAttribute('stroke-width', '19');
+      halo.setAttribute('stroke-linecap', 'round');
+      halo.setAttribute('stroke-linejoin', 'round');
+      var core = document.createElementNS(SVG_NS, 'path');
+      core.setAttribute('fill', 'none');
+      core.setAttribute('stroke', MARKER_COLOR);
+      core.setAttribute('stroke-width', '9');
+      core.setAttribute('stroke-linecap', 'round');
+      core.setAttribute('stroke-linejoin', 'round');
+      core.setAttribute('opacity', '0.82');
+      group.appendChild(halo);
+      group.appendChild(core);
+      updateAnnotationGroup(group, points);
+      return group;
+    }
+
+    function updateAnnotationGroup(group, points) {
+      var d = annotationPath(points);
+      var children = group.children;
+      if (children.length >= 2) {
+        children[0].setAttribute('d', d);
+        children[1].setAttribute('d', d);
       }
     }
 
-    function hexToRgba(hex, alpha) {
-      var value = parseInt(hex.slice(1), 16);
-      return 'rgba(' + ((value >> 16) & 255) + ', ' + ((value >> 8) & 255) + ', ' + (value & 255) + ', ' + alpha + ')';
+    function canvasPoint(event) {
+      var rect = boardSvg.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+      var x = ((Number(event.clientX) - rect.left) / rect.width) * VIEW_W;
+      var y = ((Number(event.clientY) - rect.top) / rect.height) * VIEW_H;
+      return { x: clamp(x, 0, VIEW_W), y: clamp(y, 0, VIEW_H) };
     }
 
-    function paintGridLines(target) {
-      target.save();
-      target.strokeStyle = 'rgba(23, 33, 43, 0.055)';
-      target.lineWidth = 1;
-      var x;
-      var y;
-      for (x = 20; x < W; x += 40) {
-        target.beginPath();
-        target.moveTo(x + 0.5, 0);
-        target.lineTo(x + 0.5, H);
-        target.stroke();
-      }
-      for (y = 20; y < H; y += 40) {
-        target.beginPath();
-        target.moveTo(0, y + 0.5);
-        target.lineTo(W, y + 0.5);
-        target.stroke();
-      }
-      target.restore();
-    }
-
-    function paintGrid() {
-      bctx.clearRect(0, 0, W, H);
-      bctx.fillStyle = '#ffffff';
-      bctx.fillRect(0, 0, W, H);
-      paintGridLines(bctx);
-    }
-
-    function clearRedInterior() {
-      var cx = W / 2;
-      var cy = H / 2;
-      // Remove the blue gradient that was painted inside the red ring, then
-      // restore the grid on the now-empty interior.
-      bctx.save();
-      bctx.globalCompositeOperation = 'destination-out';
-      bctx.beginPath();
-      bctx.arc(cx, cy, 88, 0, Math.PI * 2);
-      bctx.fillStyle = '#000000';
-      bctx.fill();
-      bctx.restore();
-      bctx.save();
-      bctx.beginPath();
-      bctx.arc(cx, cy, 88, 0, Math.PI * 2);
-      bctx.clip();
-      paintGridLines(bctx);
-      bctx.restore();
-    }
-
-    function drawInitialCircles() {
-      var cx = W / 2;
-      var cy = H / 2;
-      var radius = 135;
-      var gradient = bctx.createRadialGradient(cx - radius * 0.42, cy - radius * 0.48, radius * 0.12, cx, cy, radius);
-      gradient.addColorStop(0, 'rgba(121, 168, 255, 0.4)');
-      gradient.addColorStop(1, 'rgba(47, 111, 237, 0.08)');
-      bctx.save();
-      bctx.shadowColor = 'rgba(47, 111, 237, 0.22)';
-      bctx.shadowBlur = 24;
-      bctx.shadowOffsetY = 10;
-      bctx.beginPath();
-      bctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      bctx.fillStyle = gradient;
-      bctx.fill();
-      bctx.restore();
-
-      clearRedInterior();
-
-      var green = bctx.createRadialGradient(cx - radius * 0.32, cy - radius * 0.38, 28, cx, cy, radius);
-      green.addColorStop(0, '#8ee6b6');
-      green.addColorStop(1, '#2f9e6f');
-      bctx.save();
-      bctx.beginPath();
-      bctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      bctx.arc(cx, cy, 88, 0, Math.PI * 2, true);
-      bctx.fillStyle = green;
-      bctx.fill('evenodd');
-      bctx.restore();
-
-      bctx.save();
-      bctx.beginPath();
-      bctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      bctx.lineWidth = 10;
-      bctx.strokeStyle = '#2f6fed';
-      bctx.stroke();
-      bctx.restore();
-      bctx.save();
-      bctx.beginPath();
-      bctx.arc(cx, cy, 88, 0, Math.PI * 2);
-      bctx.lineWidth = 8;
-      bctx.strokeStyle = '#e5484d';
-      bctx.stroke();
-      bctx.restore();
-    }
-
-    // The eraseOutline array above is the gesture trace of the user's orange
-    // circle, mapped from the displayed canvas size to the 900x560 logical canvas.
-    function eraseSelection() {
-      if (eraseOutline.length < 3) return;
-      bctx.save();
-      bctx.beginPath();
-      bctx.moveTo(eraseOutline[0][0], eraseOutline[0][1]);
-      for (var index = 1; index < eraseOutline.length; index += 1) {
-        bctx.lineTo(eraseOutline[index][0], eraseOutline[index][1]);
-      }
-      bctx.closePath();
-      bctx.fillStyle = '#ffffff';
-      bctx.fill();
-      bctx.clip();
-      paintGridLines(bctx);
-      bctx.restore();
-    }
-
-    function drawCommittedCircle(cx, cy, radius, color, lineWidth) {
-      bctx.save();
-      bctx.beginPath();
-      bctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      bctx.fillStyle = hexToRgba(color, 0.1);
-      bctx.fill();
-      bctx.lineWidth = lineWidth;
-      bctx.strokeStyle = color;
-      bctx.stroke();
-      bctx.restore();
-    }
-
-    function pointFromEvent(event) {
-      var rect = board.getBoundingClientRect();
+    function annotationBounds(points) {
+      var minX = VIEW_W;
+      var minY = VIEW_H;
+      var maxX = 0;
+      var maxY = 0;
+      points.forEach(function (point) {
+        if (point.x < minX) minX = point.x;
+        if (point.y < minY) minY = point.y;
+        if (point.x > maxX) maxX = point.x;
+        if (point.y > maxY) maxY = point.y;
+      });
       return {
-        x: (event.clientX - rect.left) * (W / rect.width),
-        y: (event.clientY - rect.top) * (H / rect.height)
+        x: Math.round(minX * 10) / 10,
+        y: Math.round(minY * 10) / 10,
+        width: Math.round((maxX - minX) * 10) / 10,
+        height: Math.round((maxY - minY) * 10) / 10
       };
     }
 
-    function updateStatus() {
-      var parts = [];
-      if (circleCount > 0) parts.push(circleCount + ' 个圆');
-      if (strokeCount > 0) parts.push(strokeCount + ' 条笔迹');
-      status.textContent = parts.length > 0 ? '已绘制 ' + parts.join('、') : '画布为空';
-    }
-
-    function clearPreview() {
-      pctx.clearRect(0, 0, W, H);
-    }
-
-    function drawCirclePreview(start, current, color, lineWidth) {
-      clearPreview();
-      var dx = current.x - start.x;
-      var dy = current.y - start.y;
-      var radius = Math.sqrt(dx * dx + dy * dy);
-      if (radius < 3) return;
-      pctx.save();
-      pctx.setLineDash([10, 8]);
-      pctx.lineWidth = lineWidth;
-      pctx.strokeStyle = color;
-      pctx.globalAlpha = 0.82;
-      pctx.beginPath();
-      pctx.arc(start.x, start.y, radius, 0, Math.PI * 2);
-      pctx.stroke();
-      pctx.restore();
-      if (radius >= 30) {
-        var label = Math.round(radius) + ' px';
-        pctx.save();
-        pctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
-        var textWidth = pctx.measureText(label).width;
-        var boxX = Math.min(W - textWidth - 26, start.x + radius * 0.72);
-        var boxY = Math.min(H - 34, start.y + radius * 0.72);
-        pctx.fillStyle = 'rgba(17, 24, 39, 0.82)';
-        pctx.fillRect(boxX, boxY, textWidth + 14, 25);
-        pctx.fillStyle = '#ffffff';
-        pctx.fillText(label, boxX + 7, boxY + 18);
-        pctx.restore();
-      }
-    }
-
-    function addBrushPoint(state, point) {
-      bctx.save();
-      bctx.strokeStyle = state.color;
-      bctx.lineWidth = state.lineWidth;
-      bctx.lineCap = 'round';
-      bctx.lineJoin = 'round';
-      bctx.beginPath();
-      bctx.moveTo(state.last.x, state.last.y);
-      bctx.lineTo(point.x, point.y);
-      bctx.stroke();
-      bctx.restore();
-      state.last = point;
-      state.count += 1;
-      state.minX = Math.min(state.minX, point.x);
-      state.maxX = Math.max(state.maxX, point.x);
-      state.minY = Math.min(state.minY, point.y);
-      state.maxY = Math.max(state.maxY, point.y);
-    }
-
-    function commitCircle(start, end, color, lineWidth) {
-      clearPreview();
-      var dx = end.x - start.x;
-      var dy = end.y - start.y;
-      var radius = Math.sqrt(dx * dx + dy * dy);
-      var click = radius < 4;
-      if (click) radius = 80;
-      drawCommittedCircle(start.x, start.y, radius, color, lineWidth);
-      circleCount += 1;
-      updateStatus();
-      emit('draw-circle', {
-        color: color,
-        lineWidth: lineWidth,
-        radius: Math.round(radius),
-        centerX: Math.round(start.x),
-        centerY: Math.round(start.y),
-        click: click
+    function emitAnnotation(annotation) {
+      var bridge = window.gpp || window.viewworker;
+      if (!bridge || typeof bridge.emit !== 'function') return;
+      bridge.emit('board-annotate', {
+        annotationId: annotation.id,
+        points: annotation.points.length,
+        bounds: annotationBounds(annotation.points),
+        annotationCount: state.annotations.length,
+        canvas: { width: VIEW_W, height: VIEW_H }
       });
     }
 
-    function commitStroke(state) {
-      strokeCount += 1;
-      updateStatus();
-      emit('draw-stroke', {
-        color: state.color,
-        lineWidth: state.lineWidth,
-        points: state.count,
-        boundsWidth: Math.max(0, Math.round(state.maxX - state.minX)),
-        boundsHeight: Math.max(0, Math.round(state.maxY - state.minY))
-      });
-    }
-
-    board.addEventListener('pointerdown', function (event) {
-      if (event.isPrimary === false || event.button !== 0 || active !== null) return;
-      var point = pointFromEvent(event);
-      try { board.setPointerCapture(event.pointerId); } catch (ignore) {}
-      event.preventDefault();
-      if (currentTool === 'circle') {
-        active = {
-          tool: 'circle',
-          pointerId: event.pointerId,
-          start: point,
-          current: point,
-          color: currentColor,
-          lineWidth: brushSize
-        };
+    function finishDrawing(event, cancelled) {
+      var drawing = state.drawing;
+      if (!drawing || event.pointerId !== drawing.pointerId) return;
+      state.drawing = null;
+      try { boardSvg.releasePointerCapture(event.pointerId); } catch (error) {}
+      if (cancelled) {
+        drawing.group.remove();
+        updateMeta();
         return;
       }
-      active = {
-        tool: 'brush',
-        pointerId: event.pointerId,
-        last: point,
-        color: currentColor,
-        lineWidth: brushSize,
-        count: 1,
-        minX: point.x,
-        maxX: point.x,
-        minY: point.y,
-        maxY: point.y
-      };
-      bctx.save();
-      bctx.fillStyle = active.color;
-      bctx.beginPath();
-      bctx.arc(point.x, point.y, Math.max(0.5, active.lineWidth / 2), 0, Math.PI * 2);
-      bctx.fill();
-      bctx.restore();
-    }, { passive: false });
-
-    board.addEventListener('pointermove', function (event) {
-      if (active === null || event.pointerId !== active.pointerId) return;
-      var point = pointFromEvent(event);
-      if (active.tool === 'brush') {
-        var dx = point.x - active.last.x;
-        var dy = point.y - active.last.y;
-        if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) addBrushPoint(active, point);
-      } else {
-        active.current = point;
-        drawCirclePreview(active.start, point, active.color, active.lineWidth);
+      state.annotations.push({ id: drawing.id, points: drawing.points.slice() });
+      if (state.annotations.length > MAX_ANNOTATIONS) {
+        state.annotations.shift();
+        if (annotationLayer.firstElementChild) annotationLayer.firstElementChild.remove();
       }
-      event.preventDefault();
-    }, { passive: false });
-
-    function finishPointer(event) {
-      if (active === null || event.pointerId !== active.pointerId) return;
-      var point = pointFromEvent(event);
-      var state = active;
-      active = null;
-      if (state.tool === 'circle') {
-        commitCircle(state.start, point, state.color, state.lineWidth);
-      } else {
-        var dx = point.x - state.last.x;
-        var dy = point.y - state.last.y;
-        if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) addBrushPoint(state, point);
-        commitStroke(state);
-      }
-      try { board.releasePointerCapture(event.pointerId); } catch (ignore) {}
-      event.preventDefault();
+      setStatus('已标记区域，等待 AI 处理');
+      updateMeta();
+      emitAnnotation(state.annotations[state.annotations.length - 1]);
     }
 
-    board.addEventListener('pointerup', finishPointer, { passive: false });
-
-    board.addEventListener('pointercancel', function (event) {
-      if (active === null || event.pointerId !== active.pointerId) return;
-      var state = active;
-      active = null;
-      if (state.tool === 'circle') {
-        clearPreview();
-      } else {
-        commitStroke(state);
-      }
-      try { board.releasePointerCapture(event.pointerId); } catch (ignore) {}
+    boardSvg.addEventListener('pointerdown', function (event) {
+      if (state.drawing !== null || event.isPrimary === false || event.button !== 0) return;
+      var point = canvasPoint(event);
+      if (point === null) return;
       event.preventDefault();
-    }, { passive: false });
-
-    var toolButtons = Array.prototype.slice.call(document.querySelectorAll('.tool'));
-    toolButtons.forEach(function (button) {
-      button.addEventListener('click', function () {
-        currentTool = button.getAttribute('data-tool') === 'circle' ? 'circle' : 'brush';
-        toolButtons.forEach(function (item) {
-          var selected = item === button;
-          item.classList.toggle('active', selected);
-          item.setAttribute('aria-pressed', selected ? 'true' : 'false');
-        });
-      });
+      state.markSerial += 1;
+      var id = 'mark-' + state.markSerial;
+      var group = createAnnotationGroup([point], id);
+      annotationLayer.appendChild(group);
+      state.drawing = {
+        id: id,
+        pointerId: event.pointerId,
+        points: [point],
+        group: group
+      };
+      try { boardSvg.setPointerCapture(event.pointerId); } catch (error) {}
+      updateMeta();
     });
 
-    var swatches = Array.prototype.slice.call(document.querySelectorAll('.swatch'));
-    swatches.forEach(function (swatch) {
-      swatch.addEventListener('click', function () {
-        currentColor = swatch.getAttribute('data-color') || '#2f6fed';
-        swatches.forEach(function (item) {
-          item.classList.toggle('active', item === swatch);
-        });
-      });
+    boardSvg.addEventListener('pointermove', function (event) {
+      var drawing = state.drawing;
+      if (!drawing || event.pointerId !== drawing.pointerId) return;
+      var point = canvasPoint(event);
+      if (point === null) return;
+      var last = drawing.points[drawing.points.length - 1];
+      if (Math.abs(point.x - last.x) + Math.abs(point.y - last.y) < 1.5) return;
+      drawing.points.push(point);
+      updateAnnotationGroup(drawing.group, drawing.points);
     });
 
-    var sizeInput = document.getElementById('size');
-    var sizeValue = document.getElementById('sizeValue');
-    sizeInput.addEventListener('input', function () {
-      var value = Number(sizeInput.value);
-      if (Number.isFinite(value)) {
-        brushSize = Math.min(24, Math.max(3, value));
-        sizeValue.textContent = String(brushSize);
+    boardSvg.addEventListener('pointerup', function (event) {
+      finishDrawing(event, false);
+    });
+
+    boardSvg.addEventListener('pointercancel', function (event) {
+      finishDrawing(event, true);
+    });
+
+    clearMarksButton.addEventListener('click', function () {
+      if (state.annotations.length === 0 && state.drawing === null) {
+        setStatus('没有可清除的标记');
+        return;
       }
+      clearAnnotations();
+      setStatus('标记已清除');
     });
 
-    document.getElementById('clear').addEventListener('click', function () {
-      active = null;
-      clearPreview();
-      paintGrid();
-      circleCount = 0;
-      strokeCount = 0;
-      updateStatus();
-      emit('canvas-clear', { circles: 0, strokes: 0 });
-    });
+    function boardSummary() {
+      return {
+        artworkCount: state.artwork.length,
+        annotationCount: state.annotations.length,
+        status: state.status
+      };
+    }
 
-    paintGrid();
-    drawInitialCircles();
-    eraseSelection();
-    clearPreview();
+    function runAgentCommand(command) {
+      if (!command || typeof command !== 'object') throw new Error('无效的命令');
+      var type = typeof command.type === 'string' ? command.type : '';
+      var shapes;
+      var ids;
+      var before;
+      var added;
+      var removed;
+
+      if (type === 'replace-artwork') {
+        shapes = normalizeShapes(command.shapes, { strict: true, autoId: false });
+        state.artwork = shapes;
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set(shapes.map(function (shape) { return shape.id; })));
+        setStatus('AI 已更新画面');
+        updateMeta();
+        return { message: '已替换画作，共 ' + shapes.length + ' 个形状', state: boardSummary() };
+      }
+
+      if (type === 'add-shapes') {
+        var reserved = new Set();
+        state.artwork.forEach(function (shape) { reserved.add(shape.id); });
+        added = normalizeShapes(command.shapes, { strict: true, autoId: false, reserved: reserved });
+        state.artwork = state.artwork.concat(added);
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set(added.map(function (shape) { return shape.id; })));
+        setStatus('AI 已添加画面元素');
+        updateMeta();
+        return { message: '已添加 ' + added.length + ' 个形状', state: boardSummary() };
+      }
+
+      if (type === 'remove-shapes') {
+        if (!Array.isArray(command.ids) || command.ids.some(function (id) { return typeof id !== 'string' || id.trim() === ''; })) {
+          throw new Error('remove-shapes 需要 ids 字符串数组');
+        }
+        ids = new Set(command.ids.map(function (id) { return id.trim(); }));
+        before = state.artwork.length;
+        state.artwork = state.artwork.filter(function (shape) { return !ids.has(shape.id); });
+        removed = before - state.artwork.length;
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set());
+        setStatus('AI 已移除画面元素');
+        updateMeta();
+        return { message: '已移除 ' + removed + ' 个形状', state: boardSummary() };
+      }
+
+      if (type === 'clear-artwork') {
+        state.artwork = [];
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set());
+        setStatus('画布已清空');
+        updateMeta();
+        return { message: '已清空 AI 画作', state: boardSummary() };
+      }
+
+      if (type === 'clear-annotations') {
+        clearAnnotations();
+        setStatus('标记已清除');
+        return { message: '已清除标记', state: boardSummary() };
+      }
+
+      if (type === 'set-status') {
+        if (typeof command.text !== 'string' || command.text.trim() === '') {
+          throw new Error('set-status 需要 text');
+        }
+        setStatus(command.text.trim());
+        return { message: '已更新状态', state: boardSummary() };
+      }
+
+      throw new Error('不支持的命令类型：' + type);
+    }
+
+    var initialArtwork;
+    var initialStatus;
+    if (INJECTED_ARTWORK === null || INJECTED_ARTWORK === undefined) {
+      initialArtwork = normalizeShapes(DEFAULT_ARTWORK, { strict: false, autoId: true });
+      initialStatus = 'AI 画作已就绪';
+    } else {
+      try {
+        initialArtwork = normalizeShapes(INJECTED_ARTWORK, { strict: true, autoId: true });
+        initialStatus = initialArtwork.length === 0 ? '画布为空，等待 AI 绘制' : '已载入保存的画作';
+      } catch (error) {
+        initialArtwork = normalizeShapes(DEFAULT_ARTWORK, { strict: false, autoId: true });
+        initialStatus = '无法读取已保存的画作，已载入默认画面';
+      }
+    }
+    state.artwork = initialArtwork;
+    setStatus(initialStatus);
+    renderArtwork(null);
+    updateMeta();
+
+    if (window.gpp && typeof window.gpp.onCommand === 'function') {
+      window.gpp.onCommand(runAgentCommand);
+    }
   })();
 </script>
 </body>

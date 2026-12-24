@@ -68,7 +68,7 @@ ViewWorker 作为界面透传层，仍保留少量内部传输标识：会话投
 ### 阶段 3：存储和状态的 GPP 迁移（已完成）
 
 - 已将存储根目录迁移为 `$DSH_HOME/gpp`。插件启动时会把 `$DSH_HOME/viewworker` 复制到新目录，不覆盖新目录中已存在的文件，并写入 `.gpp-storage-migrated` 标记；旧目录保留为备份。
-- 应用文档中的 `$DSH_HOME/gpp/app-data/...` 路径已更新；已有问卷答卷和绘图基线会随整个目录复制迁移。
+- 应用文档中的 `$DSH_HOME/gpp/app-data/...` 路径已更新；已有问卷答卷和画作数据会随整个目录复制迁移。
 - 新应用文档使用 `<!-- gpp-runtime-html:start/end -->` 和 `/*__GPP_DATA_START__:key*/.../*__GPP_DATA_END__:key*/`；宿主的标记解析同时兼容旧的 `viewworker-runtime-html` 和 `__VIEWWORKER_DATA_*` 标记。
 - 页面桥以 `window.gpp` 为主，`window.viewworker` 保留为兼容别名；手势面优先使用 `data-gpp-gesture`，旧 `data-viewworker-gesture` 仍兼容。
 - 命令回执事件改为 `gpp-command-result`，相关技能、工具说明和文档已同步。
@@ -105,7 +105,7 @@ ViewWorker 作为界面透传层，仍保留少量内部传输标识：会话投
 ## 5. 验收标准（最终）
 
 - 用户说“启动GPP”或调用 `gpp_start` 后，能在 DSH 右侧看到 OS 风格主屏。
-- 主屏至少显示调查问卷和绘图两个 GPP 应用；工作区里的其他 GPP 应用也能自动出现。
+- 主屏至少显示调查问卷和 AI 画板两个 GPP 应用；工作区里的其他 GPP 应用也能自动出现。
 - 点击主屏图标能触发启动流程，并看到对应应用；用户也可以用 AI 直接启动任意应用。
 - 包名、仓库名、主要工具名、元数据和文档以 GPP 为主；旧的 `viewworker_*` 名称与旧应用文档仍能通过兼容层工作。
 - 已有应用数据（例如问卷答卷）在迁移后仍可被对应应用读取。

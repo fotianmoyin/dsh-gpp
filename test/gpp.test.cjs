@@ -214,10 +214,24 @@ app-order: 5
 
   const drawing = await callTool('gpp_open_app', { app: 'drawing-app' })
   assert.equal(drawing.appId, 'drawing-app')
+  assert.equal(readView(drawing.viewId).title, 'AI 画板')
   assert.equal(readView(drawing.viewId).gpp.kind, 'app')
   assert.equal(readView(drawing.viewId).gpp.homeViewId, home.viewId, 'opening another app carries the GPP home link')
-  assert.match(readView(drawing.viewId).html, /900/)
-  assert.match(readView(drawing.viewId).html, /canvas/)
+  const drawingHtml = readView(drawing.viewId).html
+  assert.match(drawingHtml, /AI 画板/)
+  assert.match(drawingHtml, /viewBox="0 0 900 560"/)
+  assert.match(drawingHtml, /boardSvg/)
+  assert.match(drawingHtml, /board-annotate/)
+  assert.match(drawingHtml, /replace-artwork/)
+  assert.match(drawingHtml, /window\.gpp\.onCommand\(runAgentCommand\)/)
+  assert.doesNotMatch(drawingHtml, /draw-circle|draw-stroke|canvas-clear/)
+  const drawingWithArtwork = await callTool('gpp_open_app', {
+    app: 'drawing-app',
+    view_id: drawing.viewId,
+    replacements: { artwork: [{ id: 'unit-square', type: 'rect', x: 10, y: 10, width: 80, height: 80, fill: '#ff0000' }] },
+  })
+  assert.equal(drawingWithArtwork.updated, true)
+  assert.match(readView(drawing.viewId).html, /"id":"unit-square"/, 'drawing app injects saved artwork through the artwork replacement marker')
   const legacyDocument = await callTool('viewworker_render_app', { path: 'custom-app.md', replacements: {} })
   assert.equal(legacyDocument.updated, false)
   const legacyView = readView(legacyDocument.viewId)
@@ -260,7 +274,7 @@ app-order: 5
     type: 'custom',
     name: 'gpp-open-app',
     ts: Date.now(),
-    data: { appId: 'drawing-app', appName: '绘图应用' },
+    data: { appId: 'drawing-app', appName: 'AI 画板' },
   }])
   assert.equal(launcherResponse.status, 200)
   await new Promise(resolve => setTimeout(resolve, 450))
@@ -273,7 +287,7 @@ app-order: 5
     type: 'custom',
     name: 'gpp-return-home',
     ts: Date.now(),
-    data: { appId: 'drawing-app', appTitle: '绘图界面', homeViewId: home.viewId },
+    data: { appId: 'drawing-app', appTitle: 'AI 画板', homeViewId: home.viewId },
   }])
   assert.equal(returnResponse.status, 200)
   await new Promise(resolve => setTimeout(resolve, 450))
