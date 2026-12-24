@@ -157,7 +157,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'survey-app').icon, '📋')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
-  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.1')
+  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.2')
 
   const home = await callTool('gpp_start', {})
   assert.equal(home.title, 'GPP')
@@ -221,7 +221,10 @@ app-order: 5
   assert.equal(readView(drawing.viewId).gpp.homeViewId, home.viewId, 'opening another app carries the GPP home link')
   const drawingHtml = readView(drawing.viewId).html
   assert.match(drawingHtml, /AI 画板/)
-  assert.match(drawingHtml, /viewBox="0 0 900 560"/)
+  assert.match(drawingHtml, /viewBox="0 0 900 1200"/)
+  assert.match(drawingHtml, /preserveAspectRatio="xMidYMid slice"/)
+  assert.match(drawingHtml, /getScreenCTM/)
+  assert.match(drawingHtml, /path: sampleAnnotationPath/)
   assert.match(drawingHtml, /boardSvg/)
   assert.match(drawingHtml, /board-annotate/)
   assert.match(drawingHtml, /replace-artwork/)

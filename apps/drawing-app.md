@@ -3,7 +3,7 @@ gpp-app: true
 app-id: drawing-app
 app-name: "AI 画板"
 app-title: "AI 画板"
-app-version: "2.1"
+app-version: "2.2"
 app-icon: "🎨"
 app-color: "#e26d3c"
 app-summary: "AI 负责绘制画面，用户用标记笔圈出需要修改的区域"
@@ -12,7 +12,7 @@ app-order: 20
 # AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：2.1
+> 文档版本：2.2
 > 保存时间：2026-12-24
 > 更新时间：2026-12-24
 > 界面标题：AI 画板
@@ -36,8 +36,8 @@ app-order: 20
 
 ## 2. 初始画面（默认 AI 画作）
 
-- 逻辑画布：`900 × 560`，显示宽度占满容器，保持 `900:560` 比例。
-- 默认画作是由 AI 生成的风景画：渐变天空、太阳与光晕、云、飞鸟、远山、近山、前后草地、树、带烟囱的小房子以及阴影。
+- 逻辑画布：`900 × 1200` 竖幅；画布元素铺满页面中除标题和底部操作行以外的可用区域。画布使用 `preserveAspectRatio="xMidYMid slice"`，当可用区域比例与画布不同时自动裁切边缘，不拉伸画作。
+- 默认画作是由 AI 生成的竖幅风景画：大面积渐变天空、太阳与光晕、云、飞鸟、远山、近山、前后草地、树、带烟囱的小房子以及阴影。
 - 画作的层次顺序为：天空 → 太阳和云 → 飞鸟 → 远山和近山 → 草地 → 树和房子及其阴影。
 - 默认画作使用以下形状 ID，便于 agent 增删或替换：
   `sky`、`sun-halo`、`sun`、`cloud-a`、`cloud-b`、`birds`、`mountains-far`、`mountains-near`、`hills-mid`、`hills-front`、`tree-shadow`、`tree-trunk`、`tree-crown-back`、`tree-crown-left`、`tree-crown-right`、`house-shadow`、`house-chimney`、`house-body`、`house-roof`、`house-door`、`house-window`。
@@ -46,16 +46,18 @@ app-order: 20
 
 ## 3. 界面结构
 
-- 使用轻量画室式页面，最大宽度约 `1040px`，支持浅色/暗色页面配色；画板本身保持浅色纸张质感，AI 画作和标记都显示在画板上。
+- 使用全高、全宽画室式页面，页面内容使用视口的全部可用区域，不再限制在 `1040px` 卡片内；支持浅色/暗色页面配色。
+- 画布放在深色画室台面上：台面是深色、带圆角的工作区；画布本身是浅色纸张，外有深色描边、浅色高光边和投影，边界清晰。AI 画作和用户标记都显示在浅色画布内。
 - 顶部标题区：
   - 小标题：`GPP · AI 画板`。
   - 标题：`AI 画板`。
   - 副标题说明 AI 负责绘制，用户只需用标记笔指出要修改的区域，标记不会成为最终画作。
-- 画作信息栏（画布上方）：
+- 画作信息栏（台面上方、画布上方）：
   - 显示 AI 画作状态点、当前形状数量，状态提醒紧跟在形状数量之后。
   - 状态提醒使用 `role="status"`、`aria-live="polite"`；初始文本 `AI 画作已就绪`，文本过长时截断，避免画板布局跳动。
 - 画板区：
-  - 主画布是 `#boardSvg`，使用 `viewBox="0 0 900 560"`；图形层和标记层分离。
+  - 主画布是 `#boardSvg`，使用 `viewBox="0 0 900 1200"` 和 `preserveAspectRatio="xMidYMid slice"`；图形层和标记层分离。
+  - 画布外框通过 `flex` 占据台面剩余高度；画布宽高铺满外框，页面不使用固定比例空出大面积空白。
   - 图形层显示 AI 画作，不接收指针事件。
   - 标记层显示用户标记，不接收指针事件。
   - 最上层是透明命中区域，接收主指针拖动；画布使用 `touch-action: none`，避免触摸滚动。
@@ -69,11 +71,11 @@ app-order: 20
 ### 4.1 用户标记笔
 
 - 用户在画布上按下主指针并拖动，页面在标记层绘制连续标记；抬起或取消时结束这一笔。
-- 标记路径映射到 `900 × 560` 逻辑画布坐标。标记保存为独立的 annotation 对象，不进入 AI 的 `artwork` 数据。
+- 标记路径通过 SVG 屏幕坐标矩阵映射到 `900 × 1200` 逻辑画布坐标（即使画布边缘被 `slice` 裁切也能正确定位）。标记保存为独立的 annotation 对象，不进入 AI 的 `artwork` 数据。
 - 每次完成标记后：
   - 标记计数加 1，状态显示 `已标记区域，等待 AI 处理`。
-  - 页面发送 `board-annotate` 应用级事件，包含标记 id、采样点数、边界和当前标记数量。
-  - GPP 同时自动捕获对应的 `gesture` 事件。`gesture` 中的完整采样路径是视觉修改请求的权威来源；`board-annotate` 是便于阅读的摘要。
+  - 页面发送 `board-annotate` 应用级事件，包含标记 id、原始采样点数、最多 80 个画布坐标采样点 `path`、边界和当前标记数量。
+  - GPP 同时自动捕获对应的 `gesture` 事件。`gesture` 是完整交互记录；`board-annotate.path` 已换算为 `900 × 1200` 画布坐标，是 AI 修改区域时最方便的直接输入。两者描述同一次标记。
 - 用户可以在同一画作上多次标记，最多保留 60 条标记；超过上限时移除最早的标记。
 - 标记层只供用户指示，不应被 AI 当成最终图形保留。AI 完成修改后应清理标记（命令默认会清理）。
 
@@ -114,7 +116,7 @@ app-order: 20
   - `text`：`x`、`y`、`text`，可选 `fontSize`、`fontWeight`、`textAnchor`、`fontFamily`。
 - 颜色支持十六进制、`rgb/rgba`、`hsl/hsla`、安全颜色名、`none`、`transparent` 和形如 `url(#gradientId)` 的页内渐变引用。页面内置渐变 `gpp-sky` 和 `gpp-sun`。
 - 未提供 `fill` 时：圆形/椭圆/矩形/路径若提供了 `stroke` 则填充为 `none`，否则为深色；线段默认只描边。未提供 `strokeWidth` 且存在描边时默认宽度为 2。建议 AI 显式提供 `fill` 和 `stroke`。
-- 单个画作最多 180 个形状；`text` 最长 200 字符。坐标使用 `900 × 560` 逻辑画布单位。
+- 单个画作最多 180 个形状；`text` 最长 200 字符。坐标使用 `900 × 1200` 逻辑画布单位。
 
 示例：
 
@@ -122,8 +124,8 @@ app-order: 20
 {
   "type": "add-shapes",
   "shapes": [
-    { "id": "moon", "type": "circle", "cx": 744, "cy": 88, "r": 28, "fill": "#fff0b8", "opacity": 0.92 },
-    { "id": "roof-light", "type": "path", "d": "M660 402 Q710 360 760 402", "fill": "none", "stroke": "#fff3d6", "strokeWidth": 3 }
+    { "id": "moon", "type": "circle", "cx": 744, "cy": 300, "r": 34, "fill": "#fff0b8", "opacity": 0.92 },
+    { "id": "roof-light", "type": "path", "d": "M660 972 Q714 910 768 972", "fill": "none", "stroke": "#fff3d6", "strokeWidth": 3 }
   ],
   "clearAnnotations": true
 }
@@ -131,7 +133,7 @@ app-order: 20
 
 ### 4.5 AI 工作流
 
-- 收到用户标记后，agent 调用 `gpp_events` 读取 `gesture`（完整路径、边界、目标显示尺寸、画布 intrinsic 尺寸）和 `board-annotate` 摘要。
+- 收到用户标记后，agent 调用 `gpp_events` 读取 `board-annotate`（含 `path` 画布坐标点）和 `gesture`（完整交互记录、边界、目标显示尺寸、画布 intrinsic 尺寸）。修改区域时优先使用 `board-annotate.path`。
 - 结合用户文字，判断要修改的区域。执行“删除圈选范围”这类请求时，以圈选路径闭合出的区域为范围；保留区域外图形，不要凭空猜测范围。
 - 用 `gpp_command` 更新画作。可以一次 `replace-artwork` 修改整幅画，也可以用多条 `add-shapes`/`remove-shapes` 让 AI 逐步绘制并让用户看到变化。
 - 用户标记是操作指令的范围提示，不是最终画面；AI 修改后应清理标记。需要逐步绘制时，可在最后一条指令设置 `clearAnnotations: true`。
@@ -160,17 +162,18 @@ app-order: 20
 ## 5. GPP 数据契约
 
 - 页面通过 `window.gpp.emit(name, data)` 发送应用级事件：
-  - `board-annotate`：`annotationId`、`points`（采样点数）、`bounds`（`x`、`y`、`width`、`height`）、`annotationCount`、`canvas`（`width`、`height`）。
+  - `board-annotate`：`annotationId`、`points`（原始采样点数）、`path`（最多 80 个 `{x,y}` 画布坐标点，已换算到 `900 × 1200`）、`bounds`（`x`、`y`、`width`、`height`）、`annotationCount`、`canvas`（`width`、`height`）。
 - 以上事件在 GPP 中表现为 `custom` 类型；GPP 同时自动捕获画布上的 `gesture`、`click` 等事件。
-- 画布上的主指针拖拽必须产生 `gesture` 事件；手势数据包含完整采样路径、路径边界、目标显示尺寸、画布 intrinsic 尺寸、指针类型和持续时间。`gesture` 路径是修改区域的权威来源。
+- 画布上的主指针拖拽必须产生 `gesture` 事件；手势数据包含完整采样路径、路径边界、目标显示尺寸、画布 intrinsic 尺寸、指针类型和持续时间。`gesture` 是完整交互记录；`board-annotate.path` 是同一笔在画布逻辑坐标中的采样，便于直接用于修改区域。
 - 页面通过 `window.gpp.onCommand(handler)` 接受第 4.3 节的命令；命令回执通过 `gpp-command-result` 事件返回。
 - 页面所有交互事件均应被 GPP 捕获并可按需读取；页面加载、内部初始化、命令处理和状态更新不得主动调用 `emit`，避免自动唤醒循环。
 
 ## 6. 验收标准
 
-- 打开后显示由 AI 绘制的初始风景画；界面没有用户画圆、用户调色、粗细或清空 AI 画作的工具。
+- 打开后显示由 AI 绘制的初始竖幅风景画；画布铺满台面中的可用高度和宽度，深色台面与浅色画布边界清晰。
+- 界面没有用户画圆、用户调色、粗细或清空 AI 画作的工具。
 - 用户只能在画布上用标记笔圈出区域，并可点击清除标记；标记样式与 AI 画作明显不同。
-- 用户完成标记后，GPP 能读取到 gesture 路径和 `board-annotate` 摘要；页面不会主动重绘。
+- 用户完成标记后，GPP 能读取到 gesture 路径和 `board-annotate` 摘要（含画布坐标 `path`）；页面不会主动重绘。
 - AI 可以通过 `gpp_command` 的 `replace-artwork`、`add-shapes`、`remove-shapes` 修改画作，页面原地更新；新形状有淡入反馈；成功后返回状态。
 - 页面在浅色和暗色页面环境中都可读，标记在彩色画作上清晰可见。
 - 画作可通过 `artwork.json` 在切换视图或重新打开后保留。
@@ -179,13 +182,15 @@ app-order: 20
 ## 7. 实现参考
 
 - 基线视图：无固定视图 ID；由 `gpp_open_app` 首次打开时创建。
-- 画布：`#boardSvg` 的 viewBox 为 `0 0 900 560`；AI 图形层为 `#artworkLayer`，标记层为 `#annotationLayer`，透明命中层为 `#hitArea`。
+- 画布：`#boardSvg` 的 viewBox 为 `0 0 900 1200`，使用 `preserveAspectRatio="xMidYMid slice"`；AI 图形层为 `#artworkLayer`，标记层为 `#annotationLayer`，透明命中层为 `#hitArea`。
+- 页面高度：`body` 为 `height: 100%`、隐藏横向滚动；`.workspace` 使用纵向 `flex`，`#boardSvg` 外框 `flex: 1` 铺满剩余空间。
 - 默认画作和内置渐变位于末尾可运行基线中。默认画作的形状 ID 见第 2 节。
 - 应用数据默认路径：`$DSH_HOME/gpp/app-data/drawing-app/artwork.json`。
 - 页面不依赖 localStorage、sessionStorage、Cookie 或网络请求；全部图形由页内 JavaScript 生成。
 
 ## 8. 版本记录
 
+- `2026-12-24` v2.2：画布改为竖幅 `900 × 1200` 并铺满页面剩余空间；新增深色画室台面和清晰画布边框；标记坐标改用屏幕矩阵换算，`board-annotate` 新增画布坐标采样路径。
 - `2026-12-24` v2.1：把状态提醒移动到形状数量之后；标记笔提醒和清除标记按钮合并到画布下方一行。
 - `2026-12-24` v2.0：重做为 AI 画板。移除用户画圆、调色、粗细和清空画作工具；新增 AI 形状引擎、标记笔、AI 绘制命令和运行数据持久化。
 - `2026-12-23` v1.1：原用户绘图工具版本（已由 v2.0 取代）。
@@ -213,7 +218,15 @@ app-order: 20
     --accent-soft: rgba(226, 109, 60, 0.12);
     --marker: #ff3d6e;
     --board-edge: #e8dfd2;
-    --shadow: 0 18px 50px rgba(86, 62, 36, 0.14);
+    --desk: #242b35;
+    --desk-soft: #303945;
+    --desk-line: #495463;
+    --desk-ink: #f1f5fa;
+    --desk-muted: #aeb8c6;
+    --desk-accent: #ff9b6a;
+    --canvas-edge: #10151c;
+    --canvas-highlight: rgba(255, 255, 255, 0.14);
+    --shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -228,52 +241,74 @@ app-order: 20
       --accent-soft: rgba(255, 138, 87, 0.14);
       --marker: #ff5a82;
       --board-edge: #3a3f48;
-      --shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
+      --desk: #171d25;
+      --desk-soft: #232c37;
+      --desk-line: #384453;
+      --desk-ink: #f1f5fa;
+      --desk-muted: #a7b3c2;
+      --desk-accent: #ff9b6a;
+      --canvas-edge: #05070a;
+      --canvas-highlight: rgba(255, 255, 255, 0.10);
+      --shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
     }
   }
   * { box-sizing: border-box; }
-  html, body { min-height: 100%; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    padding: 18px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
     background:
       radial-gradient(circle at 15% 0%, var(--accent-soft), transparent 32rem),
       var(--page);
     color: var(--ink);
-    font: 14px/1.55 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   }
   button { font: inherit; }
-  .workspace { max-width: 1040px; margin: 0 auto; }
+  .workspace {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+  }
   .topbar {
+    flex: none;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 18px;
+    gap: 12px;
     flex-wrap: wrap;
+    margin-bottom: 10px;
   }
   .eyebrow {
     color: var(--accent);
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
-  h1 { margin: 4px 0 0; font-size: 28px; letter-spacing: -0.02em; }
+  h1 { margin: 2px 0 0; font-size: 22px; letter-spacing: -0.02em; }
   .subtitle {
-    margin: 6px 0 0;
-    max-width: 590px;
+    margin: 3px 0 0;
+    max-width: 760px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 12px;
   }
   .status {
     flex: 0 1 auto;
     min-width: 0;
     max-width: 320px;
     padding: 3px 9px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--desk-line);
     border-radius: 999px;
-    background: var(--panel-soft);
-    color: var(--muted);
+    background: var(--desk-soft);
+    color: var(--desk-muted);
     font-size: 11px;
     line-height: 1.5;
     text-align: left;
@@ -282,20 +317,27 @@ app-order: 20
     text-overflow: ellipsis;
   }
   .studio {
-    margin-top: 18px;
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    background: var(--panel);
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-top: 0;
+    padding: 12px;
+    border: 1px solid var(--desk-line);
+    border-radius: 20px;
+    background:
+      radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.06), transparent 26rem),
+      var(--desk);
     box-shadow: var(--shadow);
   }
   .studio-bar {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: flex-start;
     gap: 12px;
     flex-wrap: wrap;
-    padding: 2px 4px 12px;
+    padding: 0 2px 10px;
   }
   .art-meta {
     display: flex;
@@ -303,24 +345,25 @@ app-order: 20
     gap: 8px;
     flex-wrap: wrap;
     min-width: 0;
-    color: var(--muted);
+    color: var(--desk-muted);
     font-size: 12px;
   }
-  .art-meta strong { color: var(--ink); }
+  .art-meta strong { color: var(--desk-ink); }
   .ai-pulse {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
+    background: var(--desk-accent);
+    box-shadow: 0 0 0 4px rgba(255, 155, 106, 0.16);
   }
-  .count { color: var(--muted); }
+  .count { color: var(--desk-muted); }
   .mark-row {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 12px 2px 0;
+    padding: 10px 2px 2px;
     flex-wrap: nowrap;
   }
   .marker-chip {
@@ -330,10 +373,10 @@ app-order: 20
     gap: 7px;
     min-width: 0;
     padding: 7px 11px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--desk-line);
     border-radius: 999px;
-    background: var(--panel-soft);
-    color: var(--muted);
+    background: var(--desk-soft);
+    color: var(--desk-muted);
     font-size: 12px;
   }
   .marker-text {
@@ -352,25 +395,28 @@ app-order: 20
   }
   .clear-button {
     flex: none;
-    border: 1px solid var(--line);
+    border: 1px solid var(--desk-line);
     border-radius: 999px;
     padding: 7px 12px;
     background: transparent;
-    color: var(--ink);
+    color: var(--desk-ink);
     cursor: pointer;
     font-size: 12px;
     white-space: nowrap;
   }
-  .clear-button:hover { border-color: var(--accent); color: var(--accent); }
-  .clear-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .clear-button:hover { border-color: var(--desk-accent); color: var(--desk-accent); }
+  .clear-button:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
   .board-frame {
+    flex: 1 1 auto;
+    min-height: 0;
     position: relative;
     overflow: hidden;
-    border: 1px solid var(--board-edge);
-    border-radius: 18px;
+    border: 2px solid var(--canvas-edge);
+    border-radius: 16px;
     background: #fffdf8;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
-    aspect-ratio: 900 / 560;
+    box-shadow:
+      0 0 0 1px var(--canvas-highlight),
+      0 24px 55px rgba(0, 0, 0, 0.34);
   }
   #boardSvg {
     display: block;
@@ -387,10 +433,10 @@ app-order: 20
     to { opacity: 1; filter: blur(0); }
   }
   @media (max-width: 620px) {
-    body { padding: 10px; }
-    .studio { padding: 10px; border-radius: 18px; }
-    h1 { font-size: 23px; }
-    .status { max-width: 240px; }
+    body { padding: 8px; }
+    .studio { padding: 8px; border-radius: 16px; }
+    h1 { font-size: 20px; }
+    .status { max-width: 200px; }
   }
 </style>
 </head>
@@ -415,7 +461,7 @@ app-order: 20
     </div>
 
     <div class="board-frame">
-      <svg id="boardSvg" viewBox="0 0 900 560" role="img" aria-label="AI 画布">
+      <svg id="boardSvg" viewBox="0 0 900 1200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="AI 画布">
         <defs>
           <linearGradient id="gpp-sky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#e8f3ff"/>
@@ -428,7 +474,7 @@ app-order: 20
         </defs>
         <g id="artworkLayer" pointer-events="none"></g>
         <g id="annotationLayer" pointer-events="none"></g>
-        <rect id="hitArea" x="0" y="0" width="900" height="560" fill="transparent" pointer-events="all"></rect>
+        <rect id="hitArea" x="0" y="0" width="900" height="1200" fill="transparent" pointer-events="all"></rect>
       </svg>
     </div>
 
@@ -446,33 +492,33 @@ app-order: 20
 
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var VIEW_W = 900;
-    var VIEW_H = 560;
+    var VIEW_H = 1200;
     var MAX_SHAPES = 180;
     var MAX_ANNOTATIONS = 60;
     var MARKER_COLOR = '#ff3d6e';
 
     var DEFAULT_ARTWORK = [
-      { id: 'sky', type: 'rect', x: 0, y: 0, width: 900, height: 560, fill: 'url(#gpp-sky)' },
-      { id: 'sun-halo', type: 'circle', cx: 700, cy: 132, r: 102, fill: '#ffcf8a', opacity: 0.28 },
-      { id: 'sun', type: 'circle', cx: 700, cy: 132, r: 64, fill: 'url(#gpp-sun)' },
-      { id: 'cloud-a', type: 'path', d: 'M92 139 C92 119 110 102 132 102 C138 84 157 72 178 72 C196 72 212 83 219 99 C239 95 260 108 262 128 C276 131 286 141 286 151 L92 151 Z', fill: 'rgba(255, 255, 255, 0.76)' },
-      { id: 'cloud-b', type: 'path', d: 'M500 82 C506 66 522 55 540 55 C551 41 570 33 589 33 C612 33 631 49 638 70 C659 68 677 83 680 102 L500 102 Z', fill: 'rgba(255, 255, 255, 0.62)' },
-      { id: 'birds', type: 'path', d: 'M310 122 C320 112 330 112 340 122 C350 112 360 112 370 122 M400 92 C407 85 414 85 421 92 C428 85 435 85 442 92', fill: 'none', stroke: '#455a75', strokeWidth: 3, opacity: 0.62 },
-      { id: 'mountains-far', type: 'path', d: 'M0 382 L132 240 L232 320 L374 184 L498 326 L642 232 L772 346 L900 276 L900 560 L0 560 Z', fill: '#a9c2dc', opacity: 0.72 },
-      { id: 'mountains-near', type: 'path', d: 'M0 430 L160 302 L312 408 L482 304 L628 430 L760 350 L900 432 L900 560 L0 560 Z', fill: '#7892b2', opacity: 0.85 },
-      { id: 'hills-mid', type: 'path', d: 'M0 450 C150 392 300 412 444 448 C600 486 744 416 900 446 L900 560 L0 560 Z', fill: '#8ab89b' },
-      { id: 'hills-front', type: 'path', d: 'M0 506 C160 458 320 478 482 506 C640 534 770 484 900 500 L900 560 L0 560 Z', fill: '#5e9d79' },
-      { id: 'tree-shadow', type: 'ellipse', cx: 228, cy: 500, rx: 76, ry: 12, fill: 'rgba(30, 80, 50, 0.18)' },
-      { id: 'tree-trunk', type: 'rect', x: 208, y: 400, width: 20, height: 88, rx: 6, fill: '#6b4a36' },
-      { id: 'tree-crown-back', type: 'circle', cx: 222, cy: 386, r: 48, fill: '#3f8f68' },
-      { id: 'tree-crown-left', type: 'circle', cx: 188, cy: 408, r: 34, fill: '#4da477' },
-      { id: 'tree-crown-right', type: 'circle', cx: 256, cy: 408, r: 36, fill: '#2e7c59' },
-      { id: 'house-shadow', type: 'ellipse', cx: 714, cy: 504, rx: 92, ry: 12, fill: 'rgba(70, 55, 40, 0.18)' },
-      { id: 'house-chimney', type: 'rect', x: 752, y: 360, width: 18, height: 48, fill: '#9c6a47' },
-      { id: 'house-body', type: 'rect', x: 650, y: 408, width: 124, height: 94, rx: 6, fill: '#f7e2bd', stroke: '#a77a4e', strokeWidth: 4 },
-      { id: 'house-roof', type: 'path', d: 'M626 414 L712 348 L798 414 Z', fill: '#c75f47', stroke: '#8b3d2f', strokeWidth: 3 },
-      { id: 'house-door', type: 'rect', x: 700, y: 446, width: 32, height: 56, rx: 4, fill: '#8a5b3d' },
-      { id: 'house-window', type: 'rect', x: 750, y: 442, width: 28, height: 26, rx: 3, fill: '#a8d7f2', stroke: '#7d593c', strokeWidth: 3 }
+      { id: 'sky', type: 'rect', x: 0, y: 0, width: 900, height: 1200, fill: 'url(#gpp-sky)' },
+      { id: 'sun-halo', type: 'circle', cx: 700, cy: 220, r: 130, fill: '#ffcf8a', opacity: 0.28 },
+      { id: 'sun', type: 'circle', cx: 700, cy: 220, r: 88, fill: 'url(#gpp-sun)' },
+      { id: 'cloud-a', type: 'path', d: 'M92 239 C92 219 110 202 132 202 C138 184 157 172 178 172 C196 172 212 183 219 199 C239 195 260 208 262 228 C276 231 286 241 286 251 L92 251 Z', fill: 'rgba(255, 255, 255, 0.76)' },
+      { id: 'cloud-b', type: 'path', d: 'M500 172 C506 156 522 145 540 145 C551 131 570 123 589 123 C612 123 631 139 638 160 C659 158 677 173 680 192 L500 192 Z', fill: 'rgba(255, 255, 255, 0.62)' },
+      { id: 'birds', type: 'path', d: 'M310 382 C320 372 330 372 340 382 C350 372 360 372 370 382 M400 352 C407 345 414 345 421 352 C428 345 435 345 442 352', fill: 'none', stroke: '#455a75', strokeWidth: 3, opacity: 0.62 },
+      { id: 'mountains-far', type: 'path', d: 'M0 840 L132 680 L232 780 L374 630 L498 800 L642 680 L772 820 L900 720 L900 1200 L0 1200 Z', fill: '#a9c2dc', opacity: 0.72 },
+      { id: 'mountains-near', type: 'path', d: 'M0 960 L160 820 L312 930 L482 790 L628 970 L760 850 L900 970 L900 1200 L0 1200 Z', fill: '#7892b2', opacity: 0.85 },
+      { id: 'hills-mid', type: 'path', d: 'M0 1010 C150 940 300 965 444 1005 C600 1048 744 975 900 1010 L900 1200 L0 1200 Z', fill: '#8ab89b' },
+      { id: 'hills-front', type: 'path', d: 'M0 1110 C160 1058 320 1080 482 1110 C640 1140 770 1085 900 1105 L900 1200 L0 1200 Z', fill: '#5e9d79' },
+      { id: 'tree-shadow', type: 'ellipse', cx: 228, cy: 1138, rx: 86, ry: 14, fill: 'rgba(30, 80, 50, 0.18)' },
+      { id: 'tree-trunk', type: 'rect', x: 208, y: 990, width: 22, height: 132, rx: 7, fill: '#6b4a36' },
+      { id: 'tree-crown-back', type: 'circle', cx: 222, cy: 954, r: 72, fill: '#3f8f68' },
+      { id: 'tree-crown-left', type: 'circle', cx: 178, cy: 986, r: 48, fill: '#4da477' },
+      { id: 'tree-crown-right', type: 'circle', cx: 270, cy: 986, r: 52, fill: '#2e7c59' },
+      { id: 'house-shadow', type: 'ellipse', cx: 714, cy: 1138, rx: 102, ry: 14, fill: 'rgba(70, 55, 40, 0.18)' },
+      { id: 'house-chimney', type: 'rect', x: 752, y: 918, width: 20, height: 56, fill: '#9c6a47' },
+      { id: 'house-body', type: 'rect', x: 648, y: 974, width: 130, height: 134, rx: 8, fill: '#f7e2bd', stroke: '#a77a4e', strokeWidth: 4 },
+      { id: 'house-roof', type: 'path', d: 'M622 980 L714 908 L806 980 Z', fill: '#c75f47', stroke: '#8b3d2f', strokeWidth: 3 },
+      { id: 'house-door', type: 'rect', x: 700, y: 1032, width: 36, height: 76, rx: 4, fill: '#8a5b3d' },
+      { id: 'house-window', type: 'rect', x: 750, y: 1022, width: 32, height: 32, rx: 3, fill: '#a8d7f2', stroke: '#7d593c', strokeWidth: 3 }
     ];
 
     var boardSvg = document.getElementById('boardSvg');
@@ -765,11 +811,32 @@ app-order: 20
     }
 
     function canvasPoint(event) {
+      var matrix = boardSvg.getScreenCTM && boardSvg.getScreenCTM();
+      if (matrix && boardSvg.createSVGPoint) {
+        var source = boardSvg.createSVGPoint();
+        source.x = Number(event.clientX);
+        source.y = Number(event.clientY);
+        var local = source.matrixTransform(matrix.inverse());
+        return { x: clamp(local.x, 0, VIEW_W), y: clamp(local.y, 0, VIEW_H) };
+      }
       var rect = boardSvg.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return null;
       var x = ((Number(event.clientX) - rect.left) / rect.width) * VIEW_W;
       var y = ((Number(event.clientY) - rect.top) / rect.height) * VIEW_H;
       return { x: clamp(x, 0, VIEW_W), y: clamp(y, 0, VIEW_H) };
+    }
+
+    function sampleAnnotationPath(points, limit) {
+      if (points.length <= limit) return points.map(function (point) {
+        return { x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 };
+      });
+      var sampled = [];
+      var step = (points.length - 1) / (limit - 1);
+      for (var index = 0; index < limit; index += 1) {
+        var point = points[Math.min(points.length - 1, Math.round(index * step))];
+        sampled.push({ x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 });
+      }
+      return sampled;
     }
 
     function annotationBounds(points) {
@@ -797,6 +864,7 @@ app-order: 20
       bridge.emit('board-annotate', {
         annotationId: annotation.id,
         points: annotation.points.length,
+        path: sampleAnnotationPath(annotation.points, 80),
         bounds: annotationBounds(annotation.points),
         annotationCount: state.annotations.length,
         canvas: { width: VIEW_W, height: VIEW_H }
