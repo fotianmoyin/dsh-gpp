@@ -2,11 +2,18 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-> GPP is the system layer of this project. ViewWorker is the interface-transport component beneath it.
+> GPP is the user-facing application system of this project. ViewWorker remains the internal interface-transport layer beneath it.
 
 GPP is an AI-based application system. It presents an OS-style home screen in the right sidebar's **GPP** view: GPP apps are shown as icons, and users can start an app by clicking its icon or by asking the agent. Every GPP app is an executable task-list document (a Markdown application document with a runnable baseline and, when needed, persistent runtime data). The GPP home also shows a clock, system branding, the current app count, a bottom dock, and horizontally swipeable overview and app screens with page indicators.
 
-ViewWorker, the interface-transport layer, renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `gpp_events`.
+The interface-transport layer (ViewWorker) renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `gpp_events`.
+
+## Naming and compatibility
+
+- **GPP** is the product, system layer, tab label, and public tool prefix (`gpp_*`).
+- **ViewWorker** is still the internal interface-transport implementation. There is no separate ViewWorker plugin; this bundle contains both layers.
+- Compatibility names remain registered so existing documents, skills, and sessions keep working: the deprecated `viewworker_*` tool aliases, `window.viewworker` bridge aliases, `data-viewworker-gesture`, and `viewworker-app: true` metadata.
+- Some internal session projections and the previous storage path still use `viewworker` names. GPP storage lives at `$DSH_HOME/gpp` and migrates from `$DSH_HOME/viewworker`.
 
 ## Installation
 
@@ -16,11 +23,11 @@ GPP ships as a DSH plugin bundle containing the GPP system layer and the ViewWor
 dsh plugin add https://github.com/fotianmoyin/dsh-gpp/releases/latest/download/gpp.tgz
 ```
 
-Alternatively, install it from this repository URL or through a configured plugin market. The profile applies the bundle immediately when hot reload is available; otherwise restart DSH after installation. After installation, the GPP system tools, the `gpp-apps` skill, and the ViewWorker transport tools are available in sessions.
+Alternatively, install it from this repository URL or through a configured plugin market. The profile applies the bundle immediately when hot reload is available; otherwise restart DSH after installation. After installation, the GPP system tools, the `gpp-apps` skill, and the interface transport tools are available in sessions.
 
 ## GPP system
 
-GPP adds three system-level tools on top of the ViewWorker transport:
+GPP adds three system-level tools on top of the interface transport:
 
 ### `gpp_start`
 
@@ -32,7 +39,7 @@ Lists discovered GPP apps with their ids, names, document paths, versions, icons
 
 ### `gpp_open_app`
 
-Opens a GPP app by id, name, title, or filename. Runtime data can be injected through the app baseline's data markers. It reuses the same ViewWorker transport, so interactions, commands, and the event stream work exactly as for any other ViewWorker interface.
+Opens a GPP app by id, name, title, or filename. Runtime data can be injected through the app baseline's data markers. It reuses the same interface transport, so interactions, commands, and the event stream work exactly as for any other GPP interface.
 
 Clicking an app icon on the GPP home emits a `gpp-open-app` custom event with the app id. The automatic wake notice identifies it as a GPP launcher request, and the agent or the `gpp-apps` skill responds by calling `gpp_open_app`. The AI can also start the same app directly with `gpp_open_app`.
 
@@ -40,9 +47,9 @@ The GPP tab content sits inside a shared device-like frame: a rounded border, sh
 
 The GPP home resource lives in [system/gpp-home.md](system/gpp-home.md). App metadata supports `gpp-app: true`, `app-id`, `app-name`, `app-title`, `app-version`, `app-icon`, `app-color`, `app-summary`, and `app-order`.
 
-## ViewWorker transport tools
+## Interface transport tools (GPP names)
 
-The transport tools use the GPP `gpp_*` names. The former `viewworker_*` names remain registered as deprecated compatibility aliases, so existing skills, documents, and sessions can keep calling them.
+The interface transport tools use the GPP `gpp_*` names. ViewWorker remains the internal transport name; the former `viewworker_*` names remain registered as deprecated compatibility aliases, so existing skills, documents, and sessions can keep calling them.
 
 ### `gpp_render`
 
@@ -52,13 +59,13 @@ Renders or updates an interface from a complete HTML document.
 - `html`: self-contained HTML with inline CSS and JavaScript, up to 2 MiB.
 - `view_id`: optional existing view to update. Omit it to create a new interface.
 
-A new render makes a best-effort attempt to surface the ViewWorker tab without stealing focus from non-empty text: it opens a tab when none is open and expands the sidebar when the tab exists in a collapsed column. Auto-open is evaluated once at render time. If it skips while the user is typing, the Interface opener above the composer opens the tab, expands a collapsed sidebar, and focuses the current interface. A tab that is already open behind another tab in an expanded sidebar stays where it is until that opener is used. The result identifies the view and its current event cursor. The agent can end its turn after rendering; new interactions are delivered automatically.
+A new render makes a best-effort attempt to surface the GPP tab without stealing focus from non-empty text: it opens a tab when none is open and expands the sidebar when the tab exists in a collapsed column. Auto-open is evaluated once at render time. If it skips while the user is typing, the Interface opener above the composer opens the tab, expands a collapsed sidebar, and focuses the current interface. A tab that is already open behind another tab in an expanded sidebar stays where it is until that opener is used. The result identifies the view and its current event cursor. The agent can end its turn after rendering; new interactions are delivered automatically.
 
 ### `gpp_render_app`
 
 Renders or updates an interface from a workspace file without sending its HTML through the model.
 
-- `path`: a Markdown ViewWorker application document with an embedded baseline, or a self-contained HTML file. Relative paths resolve against the session workspace, and the file must stay inside it.
+- `path`: a Markdown GPP application document with an embedded baseline, or a self-contained HTML file. Relative paths resolve against the session workspace, and the file must stay inside it.
 - `title`: optional title override. Otherwise the document's `app-title`, its first heading, or the HTML title or file name is used.
 - `view_id`: optional existing view to update. Omit it to create a new interface.
 - `replacements`: optional JSON values keyed by runtime data markers in the baseline. A marker wraps its current default as `/*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/`; provided keys replace the value, omitted keys keep their defaults, and unknown keys are rejected.
@@ -67,11 +74,11 @@ For a Markdown document, the tool reads the block between `<!-- gpp-runtime-html
 
 ### `gpp_open`
 
-Opens or reveals a stored interface in the ViewWorker tab without rendering new HTML.
+Opens or reveals a stored interface in the GPP tab without rendering new HTML.
 
 - `view_id`: optional stored interface to open. Omit it to open the session's current interface.
 
-Opening the current interface preserves its live page state and does not reload the page. Opening a different interface makes it the session's current interface; an already-open ViewWorker tab loads that stored HTML, which resets the previous page's local state. The tab is opened or focused, and a collapsed sidebar is expanded. Only interfaces owned by the owning session can be opened. Stored HTML and event history are not modified; use `gpp_render` or `gpp_render_app` to change an interface.
+Opening the current interface preserves its live page state and does not reload the page. Opening a different interface makes it the session's current interface; an already-open GPP tab loads that stored HTML, which resets the previous page's local state. The tab is opened or focused, and a collapsed sidebar is expanded. Only interfaces owned by the owning session can be opened. Stored HTML and event history are not modified; use `gpp_render` or `gpp_render_app` to change an interface.
 
 ### `gpp_close`
 
@@ -113,7 +120,7 @@ window.gpp.onCommand(function (command) {
 
 ### Automatic wake-up
 
-Every accepted interaction event — click, input, change, focus, submit, scroll, gesture, and page-emitted custom events — is delivered back to the view's owning agent as a new turn using a bounded ViewWorker notice. The notice identifies the view, summarizes the event range, lists recent event JSON, and points the agent at `gpp_events` for the complete trace. Gesture rows in the notice show target, bounds, size, and point count but omit the full point list to keep the notice bounded; the full path remains in the stored event. It is produced automatically and is not a message typed by the user.
+Every accepted interaction event — click, input, change, focus, submit, scroll, gesture, and page-emitted custom events — is delivered back to the view's owning agent as a new turn using a bounded GPP notice. The notice identifies the view, summarizes the event range, lists recent event JSON, and points the agent at `gpp_events` for the complete trace. Gesture rows in the notice show target, bounds, size, and point count but omit the full point list to keep the notice bounded; the full path remains in the stored event. It is produced automatically and is not a message typed by the user.
 
 A burst is coalesced: a notice waits for a 350 ms quiet period, and continuous interaction during an idle period is still delivered at least every 1.5 s. When the agent already has a turn in flight, unseen events are held until that turn finishes, then delivered together. If the active turn reads the events itself through `gpp_events`, they are removed from the pending notice, so the agent does not receive the same interaction twice. After a Host restart, auto-wake starts from the stored event tail; older events remain readable but are not replayed.
 
@@ -153,7 +160,7 @@ Click events include element-local coordinates (`localX`, `localY`) and the targ
 
 Pointer drags become `gesture` events when a primary pointer is pressed on a `canvas`, an `svg`, or an element with the `data-gpp-gesture` attribute; the legacy `data-viewworker-gesture` attribute is still recognized. The bridge samples the path at up to 80 points, in coordinates local to that surface, and reports the target display size, canvas intrinsic size, path bounds, pointer type, and duration. A gesture is emitted on pointer release or cancellation. It does not prevent the page's own pointer handlers from running, and it does not record hovering without a press. For a visual interaction surface built from ordinary elements, add `data-gpp-gesture` to its container so circling, dragging, and selection gestures carry an interpretable path. The page's own `window.gpp.emit` events remain the place for semantic labels, colors, and values.
 
-ViewWorker reports interaction geometry, not screenshots or canvas pixels. Because the agent generated the interface, it can map local coordinates onto the elements it created. A page that needs the agent to know values beyond geometry should also call `window.gpp.emit` with those values.
+The interface transport reports interaction geometry, not screenshots or canvas pixels. Because the agent generated the interface, it can map local coordinates onto the elements it created. A page that needs the agent to know values beyond geometry should also call `window.gpp.emit` with those values.
 
 ## Storage and lifetime
 
@@ -166,7 +173,7 @@ On first launch after the GPP migration, the Host copies `$DSH_HOME/viewworker` 
 
 The current interface is carried by the `viewworker` session projection, so the GPP tab and opener remain available after a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A `viewworkerCommand` projection delivers one-shot structured commands from `gpp_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
 
-The ViewWorker tab always shows the session's current interface. A new render, or an explicit open of a different interface, replaces its complete document in place, which resets page-local state such as input values, focus, scroll position, and timers. Opening the current interface and closing the tab do not reload it. Closing leaves the interface current, so the Interface opener stays available. Older views remain in storage addressable by their identifiers but have no dedicated history interface.
+The GPP tab always shows the session's current interface. A new render, or an explicit open of a different interface, replaces its complete document in place, which resets page-local state such as input values, focus, scroll position, and timers. Opening the current interface and closing the tab do not reload it. Closing leaves the interface current, so the Interface opener stays available. Older views remain in storage addressable by their identifiers but have no dedicated history interface.
 
 ## Security and limits
 
