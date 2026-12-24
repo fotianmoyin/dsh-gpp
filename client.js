@@ -907,8 +907,7 @@ window.__ModuleLoader__.load({
 
     function ViewWorkerTabTitle(props) {
       const t = typeof props.t === 'function' ? props.t : key => key
-      const view = normalizeView(props.useProjection('viewworker'))
-      return h('span', { className: 'vw-tab-title-text' }, view !== null ? (view.title || t('interfaceTitle')) : t('tabTitle'))
+      return h('span', { className: 'vw-tab-title-text' }, t('tabTitle'))
     }
 
     function makeDock(ctx) {

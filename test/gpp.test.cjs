@@ -335,6 +335,8 @@ app-order: 5
 
   const clientSource = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
   assert.ok(!clientSource.includes('vw-appbar-brand'), 'the app title bar only shows the app identity, not a GPP brand label')
+  assert.match(clientSource, /function ViewWorkerTabTitle\(props\) \{[\s\S]{0,200}t\('tabTitle'\)/)
+  assert.ok(!clientSource.includes("view !== null ? (view.title || t('interfaceTitle')) : t('tabTitle')"), 'the GPP tab label never follows the app title')
 
   console.log('GPP TESTS PASSED')
   console.log(JSON.stringify({

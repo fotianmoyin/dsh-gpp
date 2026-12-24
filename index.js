@@ -2012,7 +2012,7 @@ function registerViewWorker(ctx) {
       type: 'object',
       additionalProperties: false,
       properties: {
-        title: { type: 'string', description: 'Short title shown in the interface tab and opener.' },
+        title: { type: 'string', description: 'Short title used by the Interface opener and the interface header. The GPP tab label always stays GPP.' },
         html: { type: 'string', description: 'Complete HTML document for the interface, at most 2 MiB.' },
         view_id: { type: 'string', description: 'Existing view identifier to replace. Omit to render a new interface.' },
       },

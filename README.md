@@ -48,7 +48,7 @@ The transport tools use the GPP `gpp_*` names. The former `viewworker_*` names r
 
 Renders or updates an interface from a complete HTML document.
 
-- `title`: short title shown in the interface tab and opener.
+- `title`: short title shown in the Interface opener and used as the interface page/app header; the GPP tab label itself always remains GPP.
 - `html`: self-contained HTML with inline CSS and JavaScript, up to 2 MiB.
 - `view_id`: optional existing view to update. Omit it to create a new interface.
 
@@ -164,7 +164,7 @@ Views and their event traces are stored below `$DSH_HOME/gpp/views/<viewId>/`:
 
 On first launch after the GPP migration, the Host copies `$DSH_HOME/viewworker` into `$DSH_HOME/gpp` without overwriting files that already exist in the new location, and writes `.gpp-storage-migrated` there. The legacy tree is left in place as a recoverable backup. This copies view history and app data such as survey responses into the GPP storage root.
 
-The current interface is carried by the `viewworker` session projection, so the tab title and opener survive a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A `viewworkerCommand` projection delivers one-shot structured commands from `gpp_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
+The current interface is carried by the `viewworker` session projection, so the GPP tab and opener remain available after a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A `viewworkerCommand` projection delivers one-shot structured commands from `gpp_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
 
 The ViewWorker tab always shows the session's current interface. A new render, or an explicit open of a different interface, replaces its complete document in place, which resets page-local state such as input values, focus, scroll position, and timers. Opening the current interface and closing the tab do not reload it. Closing leaves the interface current, so the Interface opener stays available. Older views remain in storage addressable by their identifiers but have no dedicated history interface.
 
