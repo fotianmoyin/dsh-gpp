@@ -1,5 +1,7 @@
 # GPP (Genuine People Personalities)
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 > GPP is the system layer of this project. ViewWorker is the interface-transport component beneath it.
 
 GPP is an AI-based application system. It presents an OS-style home screen in the right sidebar's **GPP** view: GPP apps are shown as icons, and users can start an app by clicking its icon or by asking the agent. Every GPP app is an executable task-list document (a Markdown application document with a runnable baseline and, when needed, persistent runtime data). The GPP home also shows a clock, system branding, and the current app count.
