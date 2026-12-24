@@ -253,20 +253,6 @@ window.__ModuleLoader__.load({
         gap: 1px;
         min-width: 0;
       }
-      .vw-appbar-brand {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        color: var(--dsw-alias-label-secondary);
-        font-size: 10px;
-        font-weight: 600;
-        line-height: 14px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-      }
-      .vw-appbar-brand-glyph {
-        flex: none;
-      }
       .vw-appbar-title {
         min-width: 0;
         overflow: hidden;
@@ -305,7 +291,6 @@ window.__ModuleLoader__.load({
         white-space: nowrap;
       }
       @container (max-width: 420px) {
-        .vw-appbar-brand,
         .vw-appbar-live {
           display: none;
         }
@@ -886,9 +871,6 @@ window.__ModuleLoader__.load({
           'aria-hidden': 'true',
         }, appIcon),
         h('div', { className: 'vw-appbar-heading' },
-          h('div', { className: 'vw-appbar-brand' },
-            h(ViewWorkerGlyph, { size: 11, className: 'vw-appbar-brand-glyph' }),
-            h('span', null, 'GPP')),
           h('div', { className: 'vw-appbar-title', title: appTitle }, appTitle)),
         h('div', { className: 'vw-appbar-actions' },
           h('span', { className: 'vw-appbar-live', role: 'status' },

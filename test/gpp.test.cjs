@@ -333,6 +333,9 @@ app-order: 5
   const fromGeneric = await callTool('gpp_open_app', { app: 'drawing-app' })
   assert.equal(readView(fromGeneric.viewId).gpp.homeViewId, home.viewId, 'a stored GPP home is reused even when the app is launched from a generic view')
 
+  const clientSource = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  assert.ok(!clientSource.includes('vw-appbar-brand'), 'the app title bar only shows the app identity, not a GPP brand label')
+
   console.log('GPP TESTS PASSED')
   console.log(JSON.stringify({
     toolCount: tools.size,
