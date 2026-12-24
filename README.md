@@ -11,7 +11,7 @@ ViewWorker, the interface-transport layer, renders the interface and transports 
 GPP ships as a DSH plugin bundle containing the GPP system layer and the ViewWorker transport. Install it with the DSH plugin manager from the latest release tarball:
 
 ```sh
-dsh plugin add https://github.com/fotianmoyin/dsh-viewworker/releases/latest/download/viewworker.tgz
+dsh plugin add https://github.com/fotianmoyin/dsh-gpp/releases/latest/download/gpp.tgz
 ```
 
 Alternatively, install it from this repository URL or through a configured plugin market. The profile applies the bundle immediately when hot reload is available; otherwise restart DSH after installation. After installation, the GPP system tools, the `gpp-apps` skill, and the ViewWorker transport tools are available in sessions.

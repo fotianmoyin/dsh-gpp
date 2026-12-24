@@ -196,6 +196,40 @@ app-order: 5
   const legacyClose = await tools.get('viewworker_close').execute({}, execFor('session-test'))
   assert.equal(typeof legacyClose.commandId, 'string')
 
+  const wakeMessages = []
+  ctx.agents.get = () => ({
+    status: 'idle',
+    followup(message) { wakeMessages.push(message) },
+  })
+  const eventsRoute = fetchRoutes.get('/api/viewworker/events')
+  assert.ok(eventsRoute, 'events route is registered')
+  async function postEvents(events) {
+    return eventsRoute.fetch(new Request('http://localhost/api/viewworker/events', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ viewId: home.viewId, events }),
+    }))
+  }
+  const clickResponse = await postEvents([{ type: 'click', ts: Date.now(), localX: 12, localY: 18 }])
+  assert.equal(clickResponse.status, 200)
+  await new Promise(resolve => setTimeout(resolve, 450))
+  assert.equal(wakeMessages.length, 1, 'an ordinary interaction wakes the agent')
+  const clickText = wakeMessages[0].content.map(part => part.text || '').join('')
+  assert.match(clickText, /GPP captured 1 new interaction/)
+  const launcherResponse = await postEvents([{
+    type: 'custom',
+    name: 'gpp-open-app',
+    ts: Date.now(),
+    data: { appId: 'drawing-app', appName: '绘图应用' },
+  }])
+  assert.equal(launcherResponse.status, 200)
+  await new Promise(resolve => setTimeout(resolve, 450))
+  assert.equal(wakeMessages.length, 2, 'a GPP launcher click wakes the agent')
+  const launcherText = wakeMessages[1].content.map(part => part.text || '').join('')
+  assert.match(launcherText, /GPP launcher request/)
+  assert.match(launcherText, /drawing-app/)
+  assert.match(launcherText, /gpp_open_app/)
+
   console.log('GPP TESTS PASSED')
   console.log(JSON.stringify({
     toolCount: tools.size,

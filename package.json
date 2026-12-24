@@ -7,18 +7,19 @@
   "scripts": {
     "test": "node test/gpp.test.cjs"
   },
-  "homepage": "https://github.com/fotianmoyin/dsh-viewworker#readme",
+  "homepage": "https://github.com/fotianmoyin/dsh-gpp#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fotianmoyin/dsh-viewworker.git"
+    "url": "git+https://github.com/fotianmoyin/dsh-gpp.git"
   },
   "bugs": {
-    "url": "https://github.com/fotianmoyin/dsh-viewworker/issues"
+    "url": "https://github.com/fotianmoyin/dsh-gpp/issues"
   },
   "keywords": [
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
+    "gpp",
     "interactive-ui",
     "viewworker"
   ],

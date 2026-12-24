@@ -36,14 +36,11 @@
   - 旧文档的 `viewworker-app: true` 仍然兼容。
 - 界面桥增加 `window.gpp`，并保留 `window.viewworker` 作为旧页面别名。
 - 右侧 ViewWorker 标签页/打开器的显示名改为 **GPP**，插件描述改为 GPP 系统说明。
-- 插件版本暂时提升到 `2.0.0`。
+- 插件版本提升到 `2.0.0`。
 
-当前尚未完成的改名：
+插件市场条目仍指向旧的 `dsh-viewworker` 仓库；发布和条目更新属于阶段 5。
 
-- 包名仍为 `@local/viewworker`；
-- GitHub 仓库仍为 `dsh-viewworker`；
-- 旧应用文档中的部分 ViewWorker 术语、内部投影键、客户端模块/标签内部 ID 及部分路由名称还没有全部改为 GPP；
-- 插件市场条目仍指向旧的 `dsh-viewworker` 仓库。
+ViewWorker 作为界面透传层，仍保留少量内部传输标识：会话投影键（`viewworker`、`viewworkerControl`、`viewworkerCommand`）、右侧标签页 ID/kind、会话控制存储键、传输路由，以及桥脚本自身的属性标记。这些标识不面向用户，保留它们可以让既有会话、旧视图和已生成页面继续工作。GPP 的包、仓库、工具、应用元数据、存储根目录、运行时/数据标记、桥 API 和文档已经以 GPP 为主。
 
 ## 3. 迁移原则
 
@@ -68,32 +65,34 @@
 - projection guard 已同时接受新旧工具名，当前视图/控制/命令投影均可正常工作。
 - 新增可重复运行的测试入口：`node test/gpp.test.cjs`。
 
-### 阶段 3：存储和状态的 GPP 迁移（进行中）
+### 阶段 3：存储和状态的 GPP 迁移（已完成）
 
 - 已将存储根目录迁移为 `$DSH_HOME/gpp`。插件启动时会把 `$DSH_HOME/viewworker` 复制到新目录，不覆盖新目录中已存在的文件，并写入 `.gpp-storage-migrated` 标记；旧目录保留为备份。
 - 应用文档中的 `$DSH_HOME/gpp/app-data/...` 路径已更新；已有问卷答卷和绘图基线会随整个目录复制迁移。
 - 新应用文档使用 `<!-- gpp-runtime-html:start/end -->` 和 `/*__GPP_DATA_START__:key*/.../*__GPP_DATA_END__:key*/`；宿主的标记解析同时兼容旧的 `viewworker-runtime-html` 和 `__VIEWWORKER_DATA_*` 标记。
 - 页面桥以 `window.gpp` 为主，`window.viewworker` 保留为兼容别名；手势面优先使用 `data-gpp-gesture`，旧 `data-viewworker-gesture` 仍兼容。
 - 命令回执事件改为 `gpp-command-result`，相关技能、工具说明和文档已同步。
-- 尚待处理：会话投影键（`viewworker`、`viewworkerControl`、`viewworkerCommand`）的迁移，以及客户端模块/标签内部 ID、部分内部路由与会话存储键。迁移时要保证当前会话和旧视图可继续打开。
+- 会话投影键、标签页内部 ID/kind、控制存储键和传输路由作为 ViewWorker 透传层的内部标识保留；GPP 的存储根目录、运行时/数据标记、桥 API、命令结果事件和面向用户的元数据已完成迁移。
 
-### 阶段 4：项目、包和仓库的改名
+### 阶段 4：项目、包和仓库的改名（已完成）
 
-拟使用的公开标识：
+实际使用的公开标识：
 
-- GitHub 仓库：`fotianmoyin/dsh-gpp`（由 `dsh-viewworker` 改名；GitHub 会重定向旧地址）
-- npm/包名：`dsh-gpp`（本地开发也可以是 `@local/gpp`）
-- 插件行名：`dsh-gpp`
-- 客户端模块 ID：与包名一致
+- GitHub 仓库：`fotianmoyin/dsh-gpp`（已由 `dsh-viewworker` 改名；GitHub 会重定向旧地址）
+- npm/包名：`dsh-gpp`
+- 插件补丁行：id 为 `gpp`，模块名为 `dsh-gpp`
+- 客户端模块 ID：`dsh-gpp`
+- 本地 profile 依赖：`dsh-gpp: link:D:/projects/harness/ViewWorker`
 
-改名时需要同步：
+已完成：
 
-- `package.json`
-- `cordis.patch.yml`
-- `client.js` 的模块 ID、标签页 ID/kind、存储键和内部显示名
-- 本地 DSH profile 的 bundle 依赖（通过 `plugin_manager` 迁移，不手改 profile 文件）
-- 页面运行时标记/数据标记：建议保留旧标记兼容，新文档使用 GPP 标记
-- 现有应用文档的内嵌 HTML：通过 `window.gpp` 桥和新工具名运行，旧 `window.viewworker` 仍保留兼容
+- `package.json` 的包名、仓库、主页和问题地址。
+- `cordis.patch.yml` 的补丁行。
+- `client.js` 的客户端模块 ID。
+- 本地 DSH profile 的旧 `@local/viewworker` bundle 已移除，新 `dsh-gpp` bundle 已安装并启用。
+- 页面运行时标记/数据标记的新旧兼容，以及应用文档中的桥 API 名称。
+
+迁移过程中，本机 `plugin_manager` 的 pnpm 子进程因 Electron Node 的证书库缺少系统根证书而无法访问 registry。最终通过 DSH CLI（`dsh plugin --profile desktop add <目录>`）并给该命令设置 `NODE_OPTIONS=--use-system-ca` 完成本地 profile 迁移。这属于运行环境问题，不影响包内容。
 
 ### 阶段 5：发布和插件市场
 
