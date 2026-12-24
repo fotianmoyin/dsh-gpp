@@ -3,7 +3,7 @@ gpp-app: true
 app-id: drawing-app
 app-name: "AI 画板"
 app-title: "AI 画板"
-app-version: "3.0"
+app-version: "3.1"
 app-icon: "🎨"
 app-color: "#e26d3c"
 app-summary: "AI 负责绘制画面，支持保存图片和画作首页"
@@ -12,7 +12,7 @@ app-order: 20
 # AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：3.0
+> 文档版本：3.1
 > 保存时间：2026-12-24
 > 更新时间：2026-12-24
 > 界面标题：AI 画板
@@ -45,7 +45,7 @@ app-order: 20
 
 - 默认打开画板首页。首页显示当前画布预览、`新建画作` 按钮和已保存画作画廊；点击 `继续绘制` 后进入画布。
 - 逻辑画布：`900 × 1200` 竖幅；画布元素铺满页面中除顶部控制条和底部操作行以外的可用区域。画布使用 `preserveAspectRatio="xMidYMid slice"`，当可用区域比例与画布不同时自动裁切边缘，不拉伸画作。
-- 默认画作是由 AI 生成的竖幅风景画：大面积渐变天空、太阳与光晕、云、飞鸟、远山、近山、前后草地、树、带烟囱的小房子以及阴影；天空顶部有一行红色标语“中国，我爱你”。
+- 默认画作是由 AI 生成的竖幅风景画：大面积渐变天空、太阳与光晕、云、飞鸟、远山、近山、前后草地、树、带烟囱的小房子以及阴影；天空顶部有一行红色标语“我爱GPP”。
 - 画作的层次顺序为：天空 → 太阳和云 → 飞鸟 → 标语 → 远山和近山 → 草地 → 树和房子及其阴影。
 - 默认画作使用以下形状 ID，便于 agent 增删或替换：
   `sky`、`sun-halo`、`sun`、`cloud-a`、`cloud-b`、`birds`、`slogan`、`mountains-far`、`mountains-near`、`hills-mid`、`hills-front`、`tree-shadow`、`tree-trunk`、`tree-crown-back`、`tree-crown-left`、`tree-crown-right`、`house-shadow`、`house-chimney`、`house-body`、`house-roof`、`house-door`、`house-window`。
@@ -290,6 +290,7 @@ app-order: 20
 
 ## 8. 版本记录
 
+- `2026-12-24` v3.1：默认画作顶部标语从“中国，我爱你”改为“我爱GPP”，形状 ID 保持 `slogan`。
 - `2026-12-24` v3.0：新增画板首页、当前画布预览、已保存画作画廊和新建空白画布；新增保存图片为 SVG 文件与作品 JSON，并通过分片事件交给 agent 保存。
 - `2026-12-24` v2.7：默认画作天空顶部新增红色标语“中国，我爱你”，形状 ID 为 `slogan`。
 - `2026-12-24` v2.6：移除画板上方的说明文字，画板从 GPP 标题栏下方直接开始，操作提示保留在底部标记工具行。
@@ -846,7 +847,7 @@ app-order: 20
       { id: 'cloud-a', type: 'path', d: 'M92 239 C92 219 110 202 132 202 C138 184 157 172 178 172 C196 172 212 183 219 199 C239 195 260 208 262 228 C276 231 286 241 286 251 L92 251 Z', fill: 'rgba(255, 255, 255, 0.76)' },
       { id: 'cloud-b', type: 'path', d: 'M500 172 C506 156 522 145 540 145 C551 131 570 123 589 123 C612 123 631 139 638 160 C659 158 677 173 680 192 L500 192 Z', fill: 'rgba(255, 255, 255, 0.62)' },
       { id: 'birds', type: 'path', d: 'M310 382 C320 372 330 372 340 382 C350 372 360 372 370 382 M400 352 C407 345 414 345 421 352 C428 345 435 345 442 352', fill: 'none', stroke: '#455a75', strokeWidth: 3, opacity: 0.62 },
-      { id: 'slogan', type: 'text', x: 450, y: 112, text: '中国，我爱你', fontSize: 58, fontWeight: '800', textAnchor: 'middle', fill: '#c81e1e', stroke: '#fff7e6', strokeWidth: 4, fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif' },
+      { id: 'slogan', type: 'text', x: 450, y: 112, text: '我爱GPP', fontSize: 58, fontWeight: '800', textAnchor: 'middle', fill: '#c81e1e', stroke: '#fff7e6', strokeWidth: 4, fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif' },
       { id: 'mountains-far', type: 'path', d: 'M0 840 L132 680 L232 780 L374 630 L498 800 L642 680 L772 820 L900 720 L900 1200 L0 1200 Z', fill: '#a9c2dc', opacity: 0.72 },
       { id: 'mountains-near', type: 'path', d: 'M0 960 L160 820 L312 930 L482 790 L628 970 L760 850 L900 970 L900 1200 L0 1200 Z', fill: '#7892b2', opacity: 0.85 },
       { id: 'hills-mid', type: 'path', d: 'M0 1010 C150 940 300 965 444 1005 C600 1048 744 975 900 1010 L900 1200 L0 1200 Z', fill: '#8ab89b' },
