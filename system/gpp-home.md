@@ -3,7 +3,7 @@ gpp-system: home
 app-id: gpp
 app-name: GPP
 app-title: GPP
-app-version: "1.0"
+app-version: "1.1"
 ---
 
 # GPP 主屏
@@ -11,24 +11,29 @@ app-version: "1.0"
 > 系统：GPP（Genuine People Personalities）
 > 界面标题：GPP
 > 本文件是 GPP 系统主屏的界面基线与行为约定，不作为普通应用出现在应用列表中。
+> 文档版本：1.1
 
 ## 1. 系统定位
 
 - GPP 是一个基于 AI 的操作系统层，底层通过 ViewWorker 透传界面与用户交互。
 - 每个 GPP 应用都是一份可执行任务清单；主屏以应用图标的形式陈列这些应用。
-- 用户可以点击主屏图标启动应用，也可以直接在对话中让 AI 启动应用。
-- 点击图标产生 `gpp-open-app` 事件，由 GPP 的 AI 系统打开对应应用并继续执行任务。
+- 用户可以通过底部 dock、应用页图标或对话启动应用。
+- 主屏支持多个屏幕：第一屏是系统概览，后续屏幕是应用页；用户可以水平滑动、点击页面指示器或使用左右方向键切换屏幕。
+- 点击应用图标产生 `gpp-open-app` 事件，由 GPP 的 AI 系统打开对应应用并继续执行任务；切换主屏屏幕产生 `gpp-home-screen` 事件。
 
 ## 2. 主屏界面
 
-- 全屏、响应式、带系统托盘与状态栏。
-- 深色/浅色外观跟随 `prefers-color-scheme`。
+- 全屏、响应式、带系统状态栏；深色/浅色外观跟随 `prefers-color-scheme`。
 - 顶部显示 GPP 系统标识、日期和时间。
-- 主视觉显示大号时钟、日期、GPP 品牌和 “Genuine People Personalities” 副标题。
-- 应用区域以网格排列 GPP 应用图标；每个图标包含应用图标、应用名称和可访问标签。
-- 没有应用时显示空状态，并说明应用作为 GPP 任务清单出现在此处。
-- 底部显示提示文字和系统 home indicator。
-- 主屏不显示普通错误弹窗；启动请求通过轻量 toast 反馈。
+- 第一屏（概览）显示大号时钟、日期、GPP 品牌卡片和“Genuine People Personalities”副标题；底部显示当前应用数量和“向左滑动查看应用”的提示。
+- 概览之后是应用页。每个应用页显示标题、应用数量和一组应用图标；应用按 `order` 排序，每页最多 8 个，应用多于 8 个时自动生成多页。
+- 每个应用页末尾或独立显示空状态：没有应用时显示说明文字。
+- 顶部状态栏、底部页面指示器和 dock 在所有屏幕之间保持固定；屏幕内容在中间的水平轨道中切换。
+- 底部 dock 是一个固定圆角玻璃条，显示按排序取前 4 个应用图标和应用名称；应用少于 4 个时显示全部应用，没有应用时隐藏 dock。
+- 页面指示器显示当前屏幕和总屏幕数，支持点击切换；当前页指示器明显高亮。
+- 最底部显示系统 home indicator。
+- 主屏不显示普通错误弹窗；启动请求通过轻量 toast 反馈，toast 位于 dock 上方。
+- 默认打开概览屏；已经加载的屏幕切换不持久化。
 
 ## 3. 应用图标
 
@@ -37,14 +42,23 @@ app-version: "1.0"
 - `color` 为合法的十六进制颜色；缺失或非法时使用系统配色。
 - 图标、名称、提示文字在窄侧边栏中也不能溢出。
 - 图标和名称支持键盘聚焦，按 Enter/Space 与点击等价。
+- dock 图标使用同一份应用数据和样式，但尺寸更小；每个 dock 按钮都提供“启动 <应用名>”的可访问标签和 `title` 提示。
 
 ## 4. 交互与数据契约
 
 - 主屏加载时不发送任何事件。
-- 点击应用图标后，向 GPP 界面桥发送自定义事件：
+- 点击应用图标或 dock 图标后，向 GPP 界面桥发送自定义事件：
 
   `gpp-open-app`，数据为 `{ "appId": "<应用 ID>", "appName": "<显示名称>" }`。
 
+- 用户切换屏幕（滑动、点击页面指示器或按左右方向键）后，发送：
+
+  `gpp-home-screen`，数据为 `{ "pageIndex": 0, "pageId": "overview", "pageTitle": "概览", "pageCount": 2, "source": "swipe" }`。
+
+  - `source` 为 `swipe`、`dot` 或 `keyboard`。
+  - 初始加载不发送该事件；只点击当前页指示器不发送。
+- 屏幕切换区域 `#screenViewport` 带 `data-gpp-gesture`，因此水平滑动会产生 GPP `gesture` 事件；页面自己发出的 `gpp-home-screen` 提供屏幕语义。
+- 滑动切换使用最多 300 毫秒的点击抑制时间，避免滑动结束时误启动应用；页面指示器和 dock 位于滑动区域之外。
 - 页面优先使用 `window.gpp.emit`；兼容旧桥时回退到 `window.viewworker.emit`。
 - 不在主屏中嵌入或直接渲染其他应用；应用启动由 GPP 系统打开对应任务清单/界面。
 - `apps` 由 GPP 宿主在启动时通过可运行基线的数据注入点提供，不由浏览器读取磁盘。
@@ -94,11 +108,11 @@ app-version: "1.0"
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { min-height: 100%; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    min-height: 100vh;
-    overflow-x: hidden;
+    height: 100vh;
+    overflow: hidden;
     color: var(--text);
     background:
       radial-gradient(circle at 14% 10%, rgba(120, 151, 255, 0.42), transparent 28rem),
@@ -129,14 +143,16 @@ app-version: "1.0"
     position: relative;
     z-index: 1;
     width: min(100%, 980px);
-    min-height: 100vh;
+    height: 100vh;
+    min-height: 0;
     margin: 0 auto;
-    padding: 20px 20px 26px;
+    padding: 18px 20px 12px;
     display: flex;
     flex-direction: column;
   }
   .status-bar {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -155,8 +171,45 @@ app-version: "1.0"
   }
   .status-date { flex: 1; text-align: center; }
   .status-time { min-width: 3.8em; text-align: right; }
+  .screen-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    margin-top: 16px;
+    overflow: hidden;
+    border-radius: 20px;
+    outline: none;
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .screen-viewport:active { cursor: grabbing; }
+  .screen-viewport:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+  .screen-track {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.28s cubic-bezier(0.22, 0.7, 0.25, 1);
+    will-change: transform;
+  }
+  .screen {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 2px 12px;
+    scrollbar-width: thin;
+  }
+  .overview-screen {
+    display: flex;
+    flex-direction: column;
+  }
   .hero {
-    margin-top: 30px;
+    margin-top: 16px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -205,8 +258,20 @@ app-version: "1.0"
     font-size: 12px;
     line-height: 1.55;
   }
+  .overview-foot {
+    margin-top: auto;
+    padding-top: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--faint);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+  .swipe-hint { white-space: nowrap; }
   .section-head {
-    margin-top: 34px;
+    margin-top: 8px;
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -263,6 +328,7 @@ app-version: "1.0"
     border: 1px solid rgba(255, 255, 255, 0.30);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 14px 28px rgba(25, 42, 79, 0.19);
     user-select: none;
+    transition: transform 0.16s ease;
   }
   .app-name {
     width: 100%;
@@ -290,18 +356,98 @@ app-version: "1.0"
     line-height: 1.7;
     text-align: center;
   }
-  .dock-hint {
-    margin-top: auto;
-    padding-top: 28px;
-    color: var(--faint);
-    font-size: 11px;
-    letter-spacing: 0.02em;
-    text-align: center;
+  .pager {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 0 0;
   }
+  .page-dot {
+    position: relative;
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .page-dot::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--faint);
+    transform: translate(-50%, -50%);
+    transition: width 0.18s ease, background 0.18s ease;
+  }
+  .page-dot[aria-current="true"]::before {
+    width: 18px;
+    background: var(--text);
+  }
+  .page-dot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .dock {
+    flex: none;
+    width: fit-content;
+    max-width: 100%;
+    margin: 4px auto 0;
+    padding: 8px 14px 6px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 10px;
+    border: 1px solid var(--glass-line);
+    border-radius: 26px;
+    background: var(--glass);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(24px) saturate(1.25);
+    -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  }
+  .dock-app {
+    min-width: 54px;
+    max-width: 72px;
+    padding: 0 2px 2px;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dock-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    font-size: 22px;
+  }
+  .dock-label {
+    width: 100%;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dock-app:hover .dock-icon { transform: translateY(-2px); }
+  .dock-app:active .dock-icon { transform: scale(0.95); }
+  .dock-app:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   .home-indicator {
+    flex: none;
     width: 118px;
     height: 4px;
-    margin: 18px auto 0;
+    margin: 10px auto 0;
     border-radius: 999px;
     background: var(--muted);
     opacity: 0.32;
@@ -309,7 +455,7 @@ app-version: "1.0"
   .toast {
     position: fixed;
     left: 50%;
-    bottom: 36px;
+    bottom: 128px;
     z-index: 5;
     max-width: calc(100% - 36px);
     padding: 9px 14px;
@@ -330,12 +476,17 @@ app-version: "1.0"
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast.error { color: #b42318; }
   @media (max-width: 460px) {
-    .gpp { padding: 16px 14px 22px; }
+    .gpp { padding: 14px 14px 10px; }
+    .screen-viewport { margin-top: 12px; }
     .status-date { display: none; }
-    .hero { margin-top: 24px; }
+    .hero { margin-top: 12px; }
     .system-card { flex-basis: 100%; max-width: none; }
     .app-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 16px 6px; }
     .app-icon { width: 58px; height: 58px; border-radius: 17px; font-size: 27px; }
+    .dock { gap: 6px; padding: 8px 10px 6px; }
+    .dock-app { min-width: 48px; }
+    .dock-icon { width: 42px; height: 42px; border-radius: 13px; font-size: 20px; }
+    .toast { bottom: 112px; }
   }
 </style>
 </head>
@@ -347,28 +498,30 @@ app-version: "1.0"
     <span class="status-time" id="statusTime"></span>
   </header>
 
-  <section class="hero" aria-label="GPP 系统信息">
-    <div>
-      <h1 class="clock" id="clock">--:--</h1>
-      <div class="date" id="date"></div>
+  <div class="screen-viewport" id="screenViewport" tabindex="0" role="region" aria-label="GPP 主屏页面，左右滑动或使用方向键切换屏幕" data-gpp-gesture>
+    <div class="screen-track" id="screenTrack">
+      <section class="screen overview-screen" id="overviewScreen" aria-label="GPP 概览">
+        <section class="hero" aria-label="GPP 系统信息">
+          <div>
+            <h1 class="clock" id="clock">--:--</h1>
+            <div class="date" id="date"></div>
+          </div>
+          <aside class="system-card">
+            <div class="wordmark">GPP</div>
+            <div class="tagline">Genuine People Personalities</div>
+            <p class="system-note">你的 AI 应用系统。<br>每个应用都是一份<br>可执行的任务清单。</p>
+          </aside>
+        </section>
+        <div class="overview-foot">
+          <span class="app-count" id="overviewAppCount"></span>
+          <span class="swipe-hint" aria-hidden="true">向左滑动查看应用</span>
+        </div>
+      </section>
     </div>
-    <aside class="system-card">
-      <div class="wordmark">GPP</div>
-      <div class="tagline">Genuine People Personalities</div>
-      <p class="system-note">你的 AI 应用系统。<br>每个应用都是一份<br>可执行的任务清单。</p>
-    </aside>
-  </section>
+  </div>
 
-  <section aria-labelledby="appsTitle">
-    <div class="section-head">
-      <h2 class="section-title" id="appsTitle">应用</h2>
-      <span class="app-count" id="appCount"></span>
-    </div>
-    <div class="app-grid" id="appGrid"></div>
-    <div class="empty" id="empty" hidden>还没有 GPP 应用。<br>把应用需求文档放入工作区，它们会出现在这里。</div>
-  </section>
-
-  <div class="dock-hint">点击应用图标启动，或在对话中直接让 GPP 打开它</div>
+  <nav class="pager" id="pager" aria-label="主屏页面"></nav>
+  <nav class="dock" id="dock" aria-label="常用应用" hidden></nav>
   <div class="home-indicator" aria-hidden="true"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -379,9 +532,14 @@ app-version: "1.0"
     var APPS = /*__GPP_DATA_START__:apps*/[]/*__GPP_DATA_END__:apps*/;
     // APP_DATA_END
 
-    var grid = document.getElementById('appGrid');
-    var empty = document.getElementById('empty');
-    var appCount = document.getElementById('appCount');
+    var PAGE_SIZE = 8;
+    var DOCK_SIZE = 4;
+
+    var viewport = document.getElementById('screenViewport');
+    var track = document.getElementById('screenTrack');
+    var overviewAppCount = document.getElementById('overviewAppCount');
+    var pager = document.getElementById('pager');
+    var dock = document.getElementById('dock');
     var clock = document.getElementById('clock');
     var date = document.getElementById('date');
     var statusDate = document.getElementById('statusDate');
@@ -389,6 +547,11 @@ app-version: "1.0"
     var toast = document.getElementById('toast');
     var toastTimer = null;
     var fallbackColors = ['#2f6fed', '#e26d3c', '#7a5cff', '#0f9d8a', '#d9467f', '#b66a00'];
+    var sortedApps = [];
+    var pageMeta = [{ id: 'overview', title: '概览' }];
+    var pageIndex = 0;
+    var drag = null;
+    var suppressClickUntil = 0;
 
     function safeColor(value, index) {
       if (typeof value === 'string' && /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value.trim())) {
@@ -429,42 +592,267 @@ app-version: "1.0"
       }
     }
 
-    function renderApps() {
-      var apps = Array.isArray(APPS) ? APPS.slice() : [];
-      apps.sort(function (a, b) {
+    function sortApps() {
+      sortedApps = Array.isArray(APPS) ? APPS.slice() : [];
+      sortedApps.sort(function (a, b) {
         var oa = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
         var ob = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;
         if (oa !== ob) return oa - ob;
         return String(labelOf(a)).localeCompare(String(labelOf(b)));
       });
+    }
 
-      grid.textContent = '';
-      appCount.textContent = apps.length === 0 ? '' : apps.length + ' 个应用';
-      empty.hidden = apps.length !== 0;
+    function createIcon(app, index) {
+      var icon = document.createElement('span');
+      icon.className = 'app-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.style.setProperty('--tile', safeColor(app.color, index));
+      icon.textContent = iconOf(app);
+      return icon;
+    }
 
-      apps.forEach(function (app, index) {
-        var label = labelOf(app);
+    function createAppTile(app, index) {
+      var label = labelOf(app);
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'app-tile';
+      button.setAttribute('aria-label', '启动 ' + label);
+      if (typeof app.summary === 'string' && app.summary.trim() !== '') button.title = app.summary.trim();
+
+      button.appendChild(createIcon(app, index));
+      var name = document.createElement('span');
+      name.className = 'app-name';
+      name.textContent = label;
+      button.appendChild(name);
+      button.addEventListener('click', function () { launch(app); });
+      return button;
+    }
+
+    function createDockApp(app, index) {
+      var label = labelOf(app);
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'dock-app';
+      button.setAttribute('aria-label', '启动 ' + label);
+      if (typeof app.summary === 'string' && app.summary.trim() !== '') button.title = app.summary.trim();
+
+      var icon = createIcon(app, index);
+      icon.classList.add('dock-icon');
+      button.appendChild(icon);
+      var name = document.createElement('span');
+      name.className = 'dock-label';
+      name.textContent = label;
+      button.appendChild(name);
+      button.addEventListener('click', function () { launch(app); });
+      return button;
+    }
+
+    function renderDock() {
+      dock.textContent = '';
+      var favorites = sortedApps.slice(0, DOCK_SIZE);
+      dock.hidden = favorites.length === 0;
+      favorites.forEach(function (app, index) {
+        dock.appendChild(createDockApp(app, index));
+      });
+    }
+
+    function renderApps() {
+      sortApps();
+      var oldScreens = track.querySelectorAll('.app-screen');
+      for (var i = 0; i < oldScreens.length; i += 1) oldScreens[i].remove();
+
+      var appPageCount = Math.max(1, Math.ceil(sortedApps.length / PAGE_SIZE));
+      pageMeta = [{ id: 'overview', title: '概览' }];
+      overviewAppCount.textContent = sortedApps.length === 0
+        ? '还没有应用'
+        : sortedApps.length + ' 个应用';
+
+      for (var page = 0; page < appPageCount; page += 1) {
+        var pageApps = sortedApps.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+        var section = document.createElement('section');
+        section.className = 'screen app-screen';
+        section.setAttribute('aria-label', appPageCount > 1 ? '应用页 ' + (page + 1) : '应用');
+
+        var head = document.createElement('div');
+        head.className = 'section-head';
+        var title = document.createElement('h2');
+        title.className = 'section-title';
+        title.textContent = '应用';
+        var count = document.createElement('span');
+        count.className = 'app-count';
+        count.textContent = appPageCount > 1
+          ? (page + 1) + ' / ' + appPageCount
+          : (sortedApps.length === 0 ? '' : '共 ' + sortedApps.length + ' 个');
+        head.appendChild(title);
+        head.appendChild(count);
+        section.appendChild(head);
+
+        if (sortedApps.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.appendChild(document.createTextNode('还没有 GPP 应用。'));
+          empty.appendChild(document.createElement('br'));
+          empty.appendChild(document.createTextNode('把应用需求文档放入工作区，它们会出现在这里。'));
+          section.appendChild(empty);
+        } else {
+          var grid = document.createElement('div');
+          grid.className = 'app-grid';
+          pageApps.forEach(function (app, index) {
+            grid.appendChild(createAppTile(app, page * PAGE_SIZE + index));
+          });
+          section.appendChild(grid);
+        }
+
+        track.appendChild(section);
+        pageMeta.push({ id: 'apps-' + (page + 1), title: appPageCount > 1 ? '应用 ' + (page + 1) : '应用' });
+      }
+
+      pageIndex = Math.min(pageIndex, pageMeta.length - 1);
+      renderPager();
+      renderDock();
+      updatePager();
+      updateTrack(false);
+    }
+
+    function renderPager() {
+      pager.textContent = '';
+      pageMeta.forEach(function (meta, index) {
         var button = document.createElement('button');
         button.type = 'button';
-        button.className = 'app-tile';
-        button.setAttribute('aria-label', '启动 ' + label);
-        if (typeof app.summary === 'string' && app.summary.trim() !== '') button.title = app.summary.trim();
-
-        var icon = document.createElement('span');
-        icon.className = 'app-icon';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.style.setProperty('--tile', safeColor(app.color, index));
-        icon.textContent = iconOf(app);
-
-        var name = document.createElement('span');
-        name.className = 'app-name';
-        name.textContent = label;
-
-        button.appendChild(icon);
-        button.appendChild(name);
-        button.addEventListener('click', function () { launch(app); });
-        grid.appendChild(button);
+        button.className = 'page-dot';
+        button.dataset.page = String(index);
+        button.setAttribute('aria-label', '切换到 ' + meta.title);
+        button.title = meta.title;
+        button.addEventListener('click', function () { goToPage(index, 'dot'); });
+        pager.appendChild(button);
       });
+      updatePager();
+    }
+
+    function updatePager() {
+      var buttons = pager.querySelectorAll('.page-dot');
+      for (var i = 0; i < buttons.length; i += 1) {
+        if (i === pageIndex) buttons[i].setAttribute('aria-current', 'true');
+        else buttons[i].removeAttribute('aria-current');
+      }
+    }
+
+    function updateTrack(animate) {
+      var width = viewport.clientWidth;
+      var offset = -pageIndex * width;
+      if (drag && drag.horizontal && drag.dx) offset += drag.dx;
+      track.style.transition = animate ? 'transform 0.28s cubic-bezier(0.22, 0.7, 0.25, 1)' : 'none';
+      track.style.transform = 'translate3d(' + offset + 'px, 0, 0)';
+    }
+
+    function emitScreenChange(source) {
+      var bridge = window.gpp || window.viewworker;
+      if (!bridge || typeof bridge.emit !== 'function') return;
+      var meta = pageMeta[pageIndex] || { id: 'overview', title: '概览' };
+      bridge.emit('gpp-home-screen', {
+        pageIndex: pageIndex,
+        pageId: meta.id,
+        pageTitle: meta.title,
+        pageCount: pageMeta.length,
+        source: source
+      });
+    }
+
+    function goToPage(index, source) {
+      if (index < 0 || index >= pageMeta.length) return;
+      var changed = index !== pageIndex;
+      pageIndex = index;
+      updateTrack(true);
+      updatePager();
+      if (changed) emitScreenChange(source);
+    }
+
+    function beginDrag(event) {
+      if (drag !== null) return;
+      if (event.isPrimary === false) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      drag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        dx: 0,
+        horizontal: null,
+        captured: false
+      };
+    }
+
+    function moveDrag(event) {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      var dx = event.clientX - drag.startX;
+      var dy = event.clientY - drag.startY;
+      if (drag.horizontal === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        drag.horizontal = Math.abs(dx) > Math.abs(dy);
+        if (!drag.horizontal) {
+          drag = null;
+          return;
+        }
+        try { viewport.setPointerCapture(event.pointerId); drag.captured = true; } catch (error) {}
+      }
+      if (!drag.horizontal) return;
+      event.preventDefault();
+      drag.dx = dx;
+      updateTrack(false);
+    }
+
+    function endDrag(event, cancelled) {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      var current = drag;
+      drag = null;
+      if (current.captured) {
+        try { viewport.releasePointerCapture(event.pointerId); } catch (error) {}
+      }
+      if (cancelled || !current.horizontal) {
+        updateTrack(true);
+        return;
+      }
+      var width = viewport.clientWidth;
+      var threshold = Math.max(48, width * 0.18);
+      var target = pageIndex;
+      if (current.dx <= -threshold) target = pageIndex + 1;
+      else if (current.dx >= threshold) target = pageIndex - 1;
+      target = Math.max(0, Math.min(pageMeta.length - 1, target));
+      suppressClickUntil = Date.now() + 300;
+      if (target !== pageIndex) {
+        pageIndex = target;
+        updateTrack(true);
+        updatePager();
+        emitScreenChange('swipe');
+      } else {
+        updateTrack(true);
+      }
+    }
+
+    viewport.addEventListener('pointerdown', beginDrag);
+    viewport.addEventListener('pointermove', moveDrag);
+    viewport.addEventListener('pointerup', function (event) { endDrag(event, false); });
+    viewport.addEventListener('pointercancel', function (event) { endDrag(event, true); });
+
+    viewport.addEventListener('click', function (event) {
+      if (Date.now() < suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+
+    viewport.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowLeft') {
+        goToPage(pageIndex - 1, 'keyboard');
+        event.preventDefault();
+      } else if (event.key === 'ArrowRight') {
+        goToPage(pageIndex + 1, 'keyboard');
+        event.preventDefault();
+      }
+    });
+
+    window.addEventListener('resize', function () { updateTrack(false); });
+    if (typeof ResizeObserver === 'function') {
+      try { new ResizeObserver(function () { updateTrack(false); }).observe(viewport); } catch (error) {}
     }
 
     function refreshClock() {
@@ -486,3 +874,8 @@ app-version: "1.0"
 </html>
 ```
 <!-- gpp-runtime-html:end -->
+
+## 6. 版本记录
+
+- `2026-12-24` v1.1：新增底部 dock、主屏页面轨道、概览和应用分屏、页面指示器、滑动/方向键切换、`gpp-home-screen` 事件与滑动区域 gesture 捕获。
+- `2026-12-24` v1.0：初始 GPP 主屏，显示时钟、系统品牌、应用图标网格和启动事件。
