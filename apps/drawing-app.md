@@ -3,7 +3,7 @@ gpp-app: true
 app-id: drawing-app
 app-name: "AI 画板"
 app-title: "AI 画板"
-app-version: "2.4"
+app-version: "2.5"
 app-icon: "🎨"
 app-color: "#e26d3c"
 app-summary: "AI 负责绘制画面，用户用标记笔圈出需要修改的区域"
@@ -12,7 +12,7 @@ app-order: 20
 # AI 画板
 
 > 应用 ID：drawing-app
-> 文档版本：2.4
+> 文档版本：2.5
 > 保存时间：2026-12-24
 > 更新时间：2026-12-24
 > 界面标题：AI 画板
@@ -48,7 +48,7 @@ app-order: 20
 ## 3. 界面结构
 
 - 使用全高、全宽画室式页面，页面内容使用视口的全部可用区域，不再限制在 `1040px` 卡片内；支持浅色/暗色页面配色。
-- 画布放在深色画室台面上：台面是深色、带圆角的工作区；画布本身是浅色纸张，外有深色描边、浅色高光边和投影，边界清晰。AI 画作和用户标记都显示在浅色画布内。
+- 画布位于 GPP 设备边框内部，画板自身不再添加第二层外框：深色工作区没有圆角、边框、内边距或投影，画布白纸也没有单独的描边、圆角或投影；白色画布直接铺满上下控制条之间的区域。AI 画作和用户标记都显示在浅色画布内。
 - 顶部提示区：
   - 应用内部不再显示应用名或大标题；应用标题由 GPP 标题栏提供。
   - 只保留一行简短操作提示：AI 负责绘制，用户用标记笔指出要修改的区域，标记不会成为最终画作。
@@ -195,7 +195,7 @@ app-order: 20
 
 ## 6. 验收标准
 
-- 打开后显示由 AI 绘制的初始竖幅风景画；画布铺满台面中的可用高度和宽度，深色台面与浅色画布边界清晰。
+- 打开后显示由 AI 绘制的初始竖幅风景画；白色画布铺满上下控制条之间的可用高度和宽度，画板内部没有额外边框或边距。
 - 界面没有用户画圆、用户调色、粗细或清空 AI 画作的工具。
 - 用户可以在“标记”模式下用单指或鼠标左键绘制标记，在“移动”模式下拖动平移画布；鼠标滚轮和双指捏合可缩放，鼠标中键/右键拖动可平移。
 - 缩放时以指针或双指中点为锚点；缩放比例按钮可重置到 `100%` 和初始位置。
@@ -219,6 +219,7 @@ app-order: 20
 
 ## 8. 版本记录
 
+- `2026-12-24` v2.5：移除画板内部的工作区边框、圆角、内边距、投影，以及白色画布的独立描边和投影；画布铺满 GPP 设备边框内的可用区域，只保留上下控制条。
 - `2026-12-24` v2.4：移除应用内部的应用名和大标题，只保留一行操作提示；标题统一由 GPP 标题栏提供。
 - `2026-12-24` v2.3：新增 `标记` / `移动` 工具切换、鼠标滚轮缩放、双指捏合缩放、双指/鼠标中键右键拖动平移、缩放比例复位按钮，以及 `board-view` 视图导航事件。
 - `2026-12-24` v2.2：画布改为竖幅 `900 × 1200` 并铺满页面剩余空间；新增深色画室台面和清晰画布边框；标记坐标改用屏幕矩阵换算，`board-annotate` 新增画布坐标采样路径。
@@ -287,7 +288,7 @@ app-order: 20
   html, body { height: 100%; }
   body {
     margin: 0;
-    padding: 12px;
+    padding: 0;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -315,6 +316,7 @@ app-order: 20
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
+    padding: 8px 14px 0;
     margin-bottom: 8px;
   }
   .subtitle {
@@ -359,13 +361,13 @@ app-order: 20
     display: flex;
     flex-direction: column;
     margin-top: 0;
-    padding: 12px;
-    border: 1px solid var(--desk-line);
-    border-radius: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
     background:
       radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.06), transparent 26rem),
       var(--desk);
-    box-shadow: var(--shadow);
+    box-shadow: none;
   }
   .studio-bar {
     flex: none;
@@ -374,7 +376,7 @@ app-order: 20
     justify-content: flex-start;
     gap: 12px;
     flex-wrap: wrap;
-    padding: 0 2px 10px;
+    padding: 8px 14px 10px;
   }
   .art-meta {
     display: flex;
@@ -400,7 +402,7 @@ app-order: 20
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 10px 2px 2px;
+    padding: 10px 14px 12px;
     flex-wrap: nowrap;
   }
   .tool-switch {
@@ -473,12 +475,10 @@ app-order: 20
     min-height: 0;
     position: relative;
     overflow: hidden;
-    border: 2px solid var(--canvas-edge);
-    border-radius: 16px;
+    border: 0;
+    border-radius: 0;
     background: #fffdf8;
-    box-shadow:
-      0 0 0 1px var(--canvas-highlight),
-      0 24px 55px rgba(0, 0, 0, 0.34);
+    box-shadow: none;
   }
   #boardSvg {
     display: block;
@@ -497,8 +497,9 @@ app-order: 20
     to { opacity: 1; filter: blur(0); }
   }
   @media (max-width: 620px) {
-    body { padding: 8px; }
-    .studio { padding: 8px; border-radius: 16px; }
+    .topbar { padding: 6px 10px 0; }
+    .studio-bar { padding: 8px 10px; }
+    .mark-row { padding: 8px 10px 10px; }
     .status { max-width: 200px; }
   }
 </style>
