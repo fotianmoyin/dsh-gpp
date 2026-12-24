@@ -157,7 +157,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'survey-app').icon, '📋')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
-  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.6')
+  assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.7')
   assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.7')
 
   const home = await callTool('gpp_start', {})
@@ -252,6 +252,8 @@ app-order: 5
   assert.equal(readView(drawing.viewId).gpp.homeViewId, home.viewId, 'opening another app carries the GPP home link')
   const drawingHtml = readView(drawing.viewId).html
   assert.match(drawingHtml, /AI 画板/)
+  assert.match(drawingHtml, /中国，我爱你/)
+  assert.match(drawingHtml, /id: 'slogan'/)
   assert.doesNotMatch(drawingHtml, /<h1\b/, 'GPP app bar supplies the title, not the page content')
   assert.doesNotMatch(drawingHtml, /class="eyebrow"/)
   assert.equal(readView(drawing.viewId).title, 'AI 画板')
