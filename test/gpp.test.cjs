@@ -351,6 +351,8 @@ app-order: 5
 
   const clientSource = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
   assert.ok(!clientSource.includes('vw-appbar-brand'), 'the app title bar only shows the app identity, not a GPP brand label')
+  assert.match(clientSource, /const isGppHome = gppMeta !== null && gppMeta\.kind === 'home'/)
+  assert.match(clientSource, /isGppHome[\s\S]{0,60}\? null[\s\S]{0,120}vw-tab-header/, 'the GPP home has no in-tab header')
   assert.match(clientSource, /function ViewWorkerTabTitle\(props\) \{[\s\S]{0,200}t\('tabTitle'\)/)
   assert.ok(!clientSource.includes("view !== null ? (view.title || t('interfaceTitle')) : t('tabTitle')"), 'the GPP tab label never follows the app title')
 

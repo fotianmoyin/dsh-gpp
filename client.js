@@ -808,6 +808,7 @@ window.__ModuleLoader__.load({
       const shownCount = visibleFrame.status === 'ready' ? eventCount : view.eventCount
       const gppMeta = visibleFrame.status === 'ready' ? visibleFrame.gpp : null
       const isGppApp = gppMeta !== null && gppMeta.kind === 'app'
+      const isGppHome = gppMeta !== null && gppMeta.kind === 'home'
       const requestReturnHome = () => {
         if (!isGppApp || returning) return
         setReturning(true)
@@ -890,15 +891,17 @@ window.__ModuleLoader__.load({
             'aria-label': t('closeApp'),
             title: t('closeApp'),
           }, h(GppCloseGlyph))))
-        : h('div', { className: 'vw-tab-header' },
-          h('span', {
-            className: ready && visibleFrame.status === 'ready' ? 'vw-dot vw-dot-live' : 'vw-dot',
-            'aria-hidden': 'true',
-          }),
-          h('span', { className: 'vw-tab-title', title }, title),
-          h('span', { className: 'vw-tab-count' }, t('interactions', { count: shownCount })),
-          h('span', { className: 'vw-sr-only', role: 'status' },
-            ready && visibleFrame.status === 'ready' ? t('liveStatus') : t('connectingStatus')))
+        : isGppHome
+          ? null
+          : h('div', { className: 'vw-tab-header' },
+            h('span', {
+              className: ready && visibleFrame.status === 'ready' ? 'vw-dot vw-dot-live' : 'vw-dot',
+              'aria-hidden': 'true',
+            }),
+            h('span', { className: 'vw-tab-title', title }, title),
+            h('span', { className: 'vw-tab-count' }, t('interactions', { count: shownCount })),
+            h('span', { className: 'vw-sr-only', role: 'status' },
+              ready && visibleFrame.status === 'ready' ? t('liveStatus') : t('connectingStatus')))
 
       return h('div', { className: 'vw-tab', 'data-viewworker-tab': view.viewId },
         header,
