@@ -42,8 +42,7 @@
 
 - 包名仍为 `@local/viewworker`；
 - GitHub 仓库仍为 `dsh-viewworker`；
-- 存储路径仍为 `$DSH_HOME/viewworker`；
-- 旧应用文档中的 ViewWorker 术语、数据路径和运行时标记还没有全部改为 GPP；
+- 旧应用文档中的 ViewWorker 术语、运行时标记和部分内部标识还没有全部改为 GPP；
 - 插件市场条目仍指向旧的 `dsh-viewworker` 仓库。
 
 ## 3. 迁移原则
@@ -69,12 +68,11 @@
 - projection guard 已同时接受新旧工具名，当前视图/控制/命令投影均可正常工作。
 - 新增可重复运行的测试入口：`node test/gpp.test.cjs`。
 
-### 阶段 3：存储和状态的 GPP 迁移
+### 阶段 3：存储和状态的 GPP 迁移（进行中）
 
-- 将存储根目录迁移为 `$DSH_HOME/gpp`，并保留从 `$DSH_HOME/viewworker` 自动迁移/回退的路径。
-- 评估会话投影键的迁移（`viewworker`、`viewworkerControl`、`viewworkerCommand` → GPP 对应键），优先保证当前会话和旧视图可继续打开。
-- 更新应用文档中的 `$DSH_HOME/viewworker/app-data/...` 路径与旧视图说明。
-- 迁移数据时要特别保护已有问卷答卷和绘图基线，不能静默丢数据。
+- 已将存储根目录迁移为 `$DSH_HOME/gpp`。插件启动时会把 `$DSH_HOME/viewworker` 复制到新目录，不覆盖新目录中已存在的文件，并写入 `.gpp-storage-migrated` 标记；旧目录保留为备份。
+- 应用文档中的 `$DSH_HOME/gpp/app-data/...` 路径已更新；已有问卷答卷和绘图基线会随整个目录复制迁移。
+- 尚待处理：会话投影键（`viewworker`、`viewworkerControl`、`viewworkerCommand`）的迁移，以及客户端标签/模块内部 ID、页面运行时标记和命令结果事件名。迁移时要保证当前会话和旧视图可继续打开。
 
 ### 阶段 4：项目、包和仓库的改名
 

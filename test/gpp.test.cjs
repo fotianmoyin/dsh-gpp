@@ -57,7 +57,26 @@ function execFor(sessionId) {
 }
 
 function readView(viewId) {
-  return JSON.parse(fs.readFileSync(path.join(tempHome, 'viewworker', 'views', viewId, 'meta.json'), 'utf8'))
+  return JSON.parse(fs.readFileSync(path.join(tempHome, 'gpp', 'views', viewId, 'meta.json'), 'utf8'))
+}
+
+function writeLegacyStorage() {
+  const legacyViewId = 'vw_11111111-1111-4111-8111-111111111111'
+  const legacyView = path.join(tempHome, 'viewworker', 'views', legacyViewId)
+  const legacyResponses = path.join(tempHome, 'viewworker', 'app-data', 'survey-app', 'responses')
+  fs.mkdirSync(legacyView, { recursive: true })
+  fs.mkdirSync(legacyResponses, { recursive: true })
+  fs.writeFileSync(path.join(legacyView, 'meta.json'), JSON.stringify({
+    viewId: legacyViewId,
+    sessionId: 'session-legacy',
+    title: 'Legacy interface',
+    html: '<!doctype html><html><body>legacy</body></html>',
+    createdAt: 1,
+    updatedAt: 2,
+  }))
+  fs.writeFileSync(path.join(legacyView, 'events.jsonl'), '{"seq":1,"receivedAt":1,"type":"click","data":{}}\n')
+  fs.writeFileSync(path.join(legacyResponses, 'legacy.json'), JSON.stringify({ responseId: 'legacy' }))
+  return legacyViewId
 }
 
 function writeCustomApp() {
@@ -85,8 +104,16 @@ app-order: 5
 
 ;(async () => {
   writeCustomApp()
+  const legacyViewId = writeLegacyStorage()
   const mod = await import(pathToFileURL(path.join(root, 'index.js')).href)
   await mod.apply(ctx)
+
+  assert.ok(fs.existsSync(path.join(tempHome, 'gpp', 'views', legacyViewId, 'meta.json')), 'legacy view is copied into GPP storage')
+  assert.ok(fs.existsSync(path.join(tempHome, 'viewworker', 'views', legacyViewId, 'meta.json')), 'legacy storage remains as backup')
+  assert.ok(fs.existsSync(path.join(tempHome, 'gpp', 'app-data', 'survey-app', 'responses', 'legacy.json')), 'legacy app data is copied into GPP storage')
+  assert.ok(fs.existsSync(path.join(tempHome, 'gpp', '.gpp-storage-migrated')), 'storage migration marker is written')
+  const migratedEvents = await tools.get('gpp_events').execute({ view_id: legacyViewId, after: 0 }, execFor('session-test'))
+  assert.equal(migratedEvents.total, 1, 'migrated views are readable through GPP tools')
 
   for (const name of [
     'gpp_render', 'gpp_render_app', 'gpp_list_apps', 'gpp_start', 'gpp_open_app',

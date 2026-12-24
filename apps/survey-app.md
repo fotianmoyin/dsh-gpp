@@ -23,7 +23,7 @@ app-order: 10
 ## 0. 快速启动
 
 - 启动或执行本应用时，使用 `gpp_open_app`（app 传应用名、标题、ID 或文件名）读取本文档末尾内嵌的可运行基线 HTML；底层的 `gpp_render_app` 仍可使用。不要重新生成或手工复制整份 HTML 到工具参数中。
-- 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/viewworker/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。
+- 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/gpp/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。
 - 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `gpp_open_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
 - 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。
 - 用户可以在聊天中要求操作界面。Agent 用 `gpp_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.viewworker.onCommand`（`window.gpp` 是其别名）处理，并以 `viewworker-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
@@ -216,8 +216,8 @@ app-order: 10
 
 ### 6.1 存储位置
 
-- 应用运行数据目录：`$DSH_HOME/viewworker/app-data/survey-app/`
-- 答卷目录：`$DSH_HOME/viewworker/app-data/survey-app/responses/`
+- 应用运行数据目录：`$DSH_HOME/gpp/app-data/survey-app/`
+- 答卷目录：`$DSH_HOME/gpp/app-data/survey-app/responses/`
 - 每份成功提交的答卷保存为一个独立文件：`<responseId>.json`。
 - 如果目录不存在，agent 在执行应用或保存答卷时创建。
 - 数据文件由 agent 通过文件工具读写；生成页面无权直接访问磁盘。
@@ -298,10 +298,10 @@ app-order: 10
 
 - 首次保存时尚未创建该应用的 ViewWorker 视图；首次执行时创建。
 - 首次执行：2026-12-23，ViewWorker 视图 ID：`vw_569a4272-9ce1-4302-9670-905cb403f11a`。
-- 首次执行时已创建数据目录 `$DSH_HOME/viewworker/app-data/survey-app/responses/`；保存时没有答卷文件，运行时以该目录中的实际文件为准。
+- 首次执行时已创建数据目录 `$DSH_HOME/gpp/app-data/survey-app/responses/`；保存时没有答卷文件，运行时以该目录中的实际文件为准。
 - 2026-12-23 的 v1.1 流程调整复用同一个视图，界面改为逐题显示并增加提交确认页。
 - 应用文档位置：`apps/survey-app.md`。
-- 数据存储约定来自 `apps/README.md`：运行数据存放在 `$DSH_HOME/viewworker/app-data/<应用ID>/` 下。
+- 数据存储约定来自 `apps/README.md`：运行数据存放在 `$DSH_HOME/gpp/app-data/<应用ID>/` 下。
 - 重新执行时，应优先使用本文件第 11 节内嵌的可运行基线和当前数据目录，而不是依赖某个旧的视图 HTML 快照或重新生成页面。
 - 2026-12-23 的 v1.3 为同一视图加入聊天命令处理器；已打开的旧页面需用更新后的文档经 `gpp_render_app` 重新渲染，才能接受 `gpp_command`。
 

@@ -153,10 +153,12 @@ ViewWorker reports interaction geometry, not screenshots or canvas pixels. Becau
 
 ## Storage and lifetime
 
-Views and their event traces are stored below `$DSH_HOME/viewworker/views/<viewId>/`:
+Views and their event traces are stored below `$DSH_HOME/gpp/views/<viewId>/`:
 
 - `meta.json`: title, owner session, HTML, and timestamps.
 - `events.jsonl`: one recorded event per line.
+
+On first launch after the GPP migration, the Host copies `$DSH_HOME/viewworker` into `$DSH_HOME/gpp` without overwriting files that already exist in the new location, and writes `.gpp-storage-migrated` there. The legacy tree is left in place as a recoverable backup. This copies view history and app data such as survey responses into the GPP storage root.
 
 The current interface is carried by the `viewworker` session projection, so the tab title and opener survive a page reload or a Host restart without replaying the HTML. A second `viewworkerControl` projection carries one-shot open/close requests; the client applies each command once by command id and ignores stale requests. A `viewworkerCommand` projection delivers one-shot structured commands from `gpp_command` to the mounted live page through `postMessage`; it never reloads the frame. The interface itself is fetched from the Host when the tab mounts. The tab header's interaction count is read from the Host when the view loads and after each accepted event batch; the Interface opener shows only the title. A view accepts at most 10000 events and 2 MiB of HTML. Event batches are retried by the browser when the Host cannot be reached.
 

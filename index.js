@@ -75,7 +75,7 @@ GPP 是系统层，每个 GPP 应用文档都是一份可执行任务清单。�
 
 - 用户说“启动”“运行”或“打开”某个应用时，调用 gpp_open_app，app 可以是应用 ID、名称、标题或文件名；必要时先调用 gpp_list_apps 确认。
 - gpp_list_apps 会给出应用元数据、文档路径和来源。每个应用文档就是该应用的可执行任务清单；打开前读取它的“快速启动”“操作与行为”“数据契约”等内容。
-- 如果应用有持久化运行数据，读取指定数据目录；未指定时默认使用 $DSH_HOME/viewworker/app-data/<app-id>/。把读到的数据按文档要求转换成 replacements，传入 gpp_open_app；没有数据时使用文档默认值。
+- 如果应用有持久化运行数据，读取指定数据目录；未指定时默认使用 $DSH_HOME/gpp/app-data/<app-id>/。把读到的数据按文档要求转换成 replacements，传入 gpp_open_app；没有数据时使用文档默认值。
 - 如果文档包含可运行基线 HTML，由 gpp_open_app 直接读取，不要重新生成、改写或手工复制整份 HTML。没有可运行基线的普通页面才使用 gpp_render，并按需求编写自包含 HTML。
 - 应用文档的 YAML 元数据包含 gpp-app: true（旧文档的 viewworker-app: true 仍可识别）、app-id、app-name、app-title、app-version、app-icon、app-color、app-summary。主屏用图标、名称和颜色展示应用。
 - 已保存的 vw_... 视图 ID 只属于原会话和环境；分享来的文档不能直接假定其中的旧视图存在。没有匹配到应用或匹配到多个同名应用时，向用户确认应用文档路径。
@@ -579,11 +579,69 @@ const BRIDGE_SCRIPT = String.raw`
 })();
 `
 
-function dataRoot() {
-  const home = typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME.trim() !== ''
+function dshHome() {
+  return typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME.trim() !== ''
     ? process.env.DSH_HOME
     : path.join(os.homedir(), '.dsh')
-  return path.join(home, 'viewworker')
+}
+
+function dataRoot() {
+  return path.join(dshHome(), 'gpp')
+}
+
+const STORAGE_MIGRATION_MARKER = '.gpp-storage-migrated'
+
+/**
+ * Copy a legacy tree into the new GPP storage root without overwriting files
+ * that already exist there. The old ViewWorker tree is intentionally left in
+ * place as a recoverable backup.
+ */
+async function copyTreeMissing(source, destination) {
+  await fs.mkdir(destination, { recursive: true })
+  const entries = await fs.readdir(source, { withFileTypes: true })
+  for (const entry of entries) {
+    const from = path.join(source, entry.name)
+    const to = path.join(destination, entry.name)
+    if (entry.isDirectory()) {
+      await copyTreeMissing(from, to)
+      continue
+    }
+    if (!entry.isFile()) continue
+    try {
+      await fs.stat(to)
+      continue
+    } catch (error) {
+      if (!error || error.code !== 'ENOENT') throw error
+    }
+    await fs.copyFile(from, to)
+  }
+}
+
+async function migrateLegacyStorage(ctx) {
+  const home = dshHome()
+  const legacyRoot = path.join(home, 'viewworker')
+  const gppRoot = path.join(home, 'gpp')
+  try {
+    let legacyStats
+    try {
+      legacyStats = await fs.stat(legacyRoot)
+    } catch (error) {
+      if (error && error.code === 'ENOENT') return
+      throw error
+    }
+    if (!legacyStats.isDirectory()) return
+    const marker = path.join(gppRoot, STORAGE_MIGRATION_MARKER)
+    try {
+      await fs.access(marker)
+      return
+    } catch (error) {
+      if (!error || error.code !== 'ENOENT') throw error
+    }
+    await copyTreeMissing(legacyRoot, gppRoot)
+    await fs.writeFile(marker, `Copied from ${legacyRoot} at ${new Date().toISOString()}\n`, 'utf8')
+  } catch (error) {
+    ctx.logger?.warn?.(`GPP: could not migrate legacy ViewWorker storage from "${legacyRoot}": ${error instanceof Error ? error.message : String(error)}`)
+  }
 }
 
 function isRecord(value) {
@@ -2362,6 +2420,7 @@ function registerViewWorker(ctx) {
 }
 
 export async function apply(ctx) {
+  await migrateLegacyStorage(ctx)
   registerViewWorker(ctx)
   ctx.effect(() => ctx.skills.register(APP_SKILL), 'gpp: application skill')
   await ctx.sessionProjections.register(makeProjectionDefinition())
