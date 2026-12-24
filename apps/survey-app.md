@@ -3,7 +3,7 @@ gpp-app: true
 app-id: survey-app
 app-name: 调查问卷应用
 app-title: 调查问卷
-app-version: "1.5"
+app-version: "1.6"
 app-icon: "📋"
 app-color: "#2f6fed"
 app-summary: "5 种调查模板，支持跳过、补答和历史答卷"
@@ -13,7 +13,7 @@ app-order: 10
 # 调查问卷应用
 
 > 应用 ID：survey-app
-> 文档版本：1.5
+> 文档版本：1.6
 > 保存时间：2026-12-23
 > 更新时间：2026-12-24
 > 界面标题：调查问卷
@@ -192,7 +192,7 @@ app-order: 10
 
 ### 4.5 视觉与无障碍
 
-- 使用卡片式浅色/暗色页面风格，调查模板卡片在首页形成清晰的网格；内容区域最大宽度适合阅读，移动端可正常滚动。
+- 使用卡片式浅色/暗色页面风格。首页不使用外层问卷卡片，直接以调查模板卡片和已作答列表构成启动页；只有答题页、提交确认页和答卷查看页使用带边框、圆角、内边距和阴影的问卷纸张（`.sheet`）。内容区域最大宽度适合阅读，移动端可正常滚动。
 - 页面不得依赖外部资源，必须完全自包含并适配 GPP 沙箱。
 - 所有输入控件都要有 label；单选/多选组应有分组含义；进度和校验错误使用可被辅助技术读取的状态文本。
 - 切换题目后，页面回到顶部。返回首页或放弃当前答卷时，如果已有未提交内容，必须使用页面内确认层，不能使用浏览器原生 `confirm`。
@@ -376,6 +376,7 @@ app-order: 10
 - `2026-12-23` v1.3：加入聊天操作。基线注册 `window.gpp.onCommand`，支持开始答卷、选择答案、上一题/下一题、提交、返回修改、返回首页和查看答卷等结构化命令，并用 `gpp-command-result` 回执；手动点击与聊天操作共用同一份状态和校验。数据格式不变。
 - `2026-12-24` v1.4：新增产品体验反馈、员工满意度调查、活动反馈调查和客户服务回访；首页改为调查卡片网格，显示每类调查的标题、说明、题数和已保存答卷数量；答卷列表和详情显示所属调查；`start-new` 支持可选 `surveyId`。
 - `2026-12-24` v1.5：移除应用内部的页面标题栏和顶部保存数量，首页直接从“选择一份调查”开始；应用标题统一由 GPP 标题栏提供。
+- `2026-12-24` v1.6：移除首页外层问卷卡片；只有答题、提交确认和答卷查看页使用带边框和内边距的问卷纸张，首页直接显示调查卡片和已作答列表。
 
 ## 11. 可运行基线（HTML）
 
@@ -447,6 +448,13 @@ app-order: 10
   .app {
     max-width: 980px;
     margin: 0 auto;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .sheet {
     padding: 22px;
     background: var(--card);
     border: 1px solid var(--border);
@@ -705,7 +713,7 @@ app-order: 10
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   @media (max-width: 620px) {
     body { padding: 10px; }
-    .app { padding: 16px; border-radius: 14px; }
+    .sheet { padding: 16px; border-radius: 14px; }
     .survey-progress { flex-basis: 100%; }
     .survey-progress > span { text-align: left; }
     .home-hero { align-items: flex-start; }
@@ -737,7 +745,7 @@ app-order: 10
     <div id="responseList" class="response-list" role="list" aria-label="已保存的答卷"></div>
   </section>
 
-  <section id="surveyView" class="view" hidden>
+  <section id="surveyView" class="view sheet" hidden>
     <div class="survey-context">
       <h2 id="surveyName"></h2>
       <p id="surveyDescription"></p>
@@ -760,7 +768,7 @@ app-order: 10
     </form>
   </section>
 
-  <section id="reviewView" class="view" hidden>
+  <section id="reviewView" class="view sheet" hidden>
     <div class="detail-head">
       <button id="reviewBackButton" class="ghost" type="button">← 返回修改</button>
       <h2>提交问卷</h2>
@@ -775,7 +783,7 @@ app-order: 10
     </div>
   </section>
 
-  <section id="detailView" class="view" hidden>
+  <section id="detailView" class="view sheet" hidden>
     <div class="detail-head">
       <button id="detailBackButton" class="ghost" type="button">← 返回已作答问卷</button>
       <h2>答卷详情</h2>
