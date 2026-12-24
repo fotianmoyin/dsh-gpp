@@ -187,6 +187,7 @@ app-order: 5
   assert.match(homeHtml, /updateScreenAccessibility/)
   assert.match(homeHtml, /setAttribute\('inert'/)
   assert.match(homeHtml, /emitGpp\('gpp-open-app'/)
+  assert.match(homeHtml, /window\.addEventListener\('click'/)
 
   const route = fetchRoutes.get('/api/viewworker/view')
   assert.ok(route, 'view route is registered')

@@ -61,7 +61,7 @@ app-version: "1.1"
   - 应用页索引从 0 开始，概览是最后一页；没有应用时概览是唯一页面。
   - 初始加载不发送该事件；只点击当前页指示器不发送。
 - 屏幕切换区域 `#screenViewport` 带 `data-gpp-gesture`，因此水平滑动会产生 GPP `gesture` 事件；页面自己发出的 `gpp-home-screen` 提供屏幕语义。
-- 滑动切换使用最多 300 毫秒的点击抑制时间，避免滑动结束时误启动应用；页面指示器和 dock 位于滑动区域之外。
+- 滑动切换使用最多 300 毫秒的点击抑制时间，避免滑动结束时误启动应用；抑制在 `window` 捕获阶段处理，因此滑动结束产生的兼容 `click` 不会被 GPP 记录。页面指示器和 dock 位于滑动区域之外。
 - 页面优先使用 `window.gpp.emit`；兼容旧桥时回退到 `window.viewworker.emit`。
 - 不在主屏中嵌入或直接渲染其他应用；应用启动由 GPP 系统打开对应任务清单/界面。
 - `apps` 由 GPP 宿主在启动时通过可运行基线的数据注入点提供，不由浏览器读取磁盘。
@@ -912,6 +912,12 @@ app-version: "1.1"
         event.preventDefault();
         event.stopPropagation();
       }
+    }, true);
+    window.addEventListener('click', function (event) {
+      if (Date.now() >= suppressClickUntil) return;
+      if (event.target !== viewport && !viewport.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
     }, true);
 
     viewport.addEventListener('keydown', function (event) {
