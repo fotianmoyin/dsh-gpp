@@ -15,13 +15,13 @@ app-order: 100
 > 应用 ID：<slug>
 > 文档版本：<版本>
 > 保存时间：<YYYY-MM-DD>
-> 界面标题：<ViewWorker 界面标题>
+> 界面标题：<GPP 界面标题>
 > 保存时基线视图：<vw_...>
 
 ## 0. 快速启动
 
 - 启动或执行本应用时，使用 `gpp_render_app` 读取本文档末尾内嵌的可运行基线 HTML；不要重新生成或手工复制整份 HTML 到工具参数中。
-- 如果界面需要运行数据，在基线的 `/*__VIEWWORKER_DATA_START__:key*/默认值/*__VIEWWORKER_DATA_END__:key*/` 块中声明，并在启动时通过 `replacements` 注入；不注入时使用默认值。
+- 如果界面需要运行数据，在基线的 `/*__GPP_DATA_START__:key*/默认值/*__GPP_DATA_END__:key*/` 块中声明，并在启动时通过 `replacements` 注入；不注入时使用默认值。
 
 ## 1. 应用目标
 
@@ -39,9 +39,9 @@ app-order: 100
 
 逐项描述用户操作（点击、输入、拖拽、圈选、表单提交等）的结果，以及页面或 agent 应执行的动作。
 
-## 5. ViewWorker 数据契约
+## 5. GPP 数据契约
 
-列出页面主动发送的自定义事件及字段，以及需要依赖 ViewWorker 自动捕获的事件类型（尤其是 `gesture`）。如果应用需要持久化运行数据，说明数据目录、文件格式，以及页面与 agent 的读写分工。
+列出页面主动发送的自定义事件及字段，以及需要依赖 GPP 自动捕获的事件类型（尤其是 `gesture`）。如果应用需要持久化运行数据，说明数据目录、文件格式，以及页面与 agent 的读写分工。
 
 ## 6. 验收标准
 
@@ -49,7 +49,7 @@ app-order: 100
 
 ## 7. 保存时实现参考
 
-记录保存时的 ViewWorker 视图 ID、存储位置和必要的参考说明。可运行基线内嵌在附录 B，执行时应优先使用它，而不是依赖某个视图的当前快照。
+记录保存时的 GPP 视图 ID、存储位置和必要的参考说明。可运行基线内嵌在附录 B，执行时应优先使用它，而不是依赖某个视图的当前快照。
 
 ## 8. 版本记录
 
@@ -63,7 +63,7 @@ app-order: 100
 
 本节内嵌可运行基线。启动时由 `gpp_render_app` 直接读取；需求变更时同步更新本节。
 
-<!-- viewworker-runtime-html:start -->
+<!-- gpp-runtime-html:start -->
 ```html
 <!doctype html>
 <html lang="zh-CN">
@@ -79,10 +79,10 @@ app-order: 100
 <h1>示例界面</h1>
 <p id="output">等待交互。</p>
 <script>
-  var INITIAL_DATA = /*__VIEWWORKER_DATA_START__:data*/null/*__VIEWWORKER_DATA_END__:data*/;
+  var INITIAL_DATA = /*__GPP_DATA_START__:data*/null/*__GPP_DATA_END__:data*/;
   document.getElementById('output').textContent = INITIAL_DATA === null ? '没有数据。' : JSON.stringify(INITIAL_DATA);
 </script>
 </body>
 </html>
 ```
-<!-- viewworker-runtime-html:end -->
+<!-- gpp-runtime-html:end -->

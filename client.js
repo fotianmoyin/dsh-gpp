@@ -586,7 +586,7 @@ window.__ModuleLoader__.load({
             const data = { commandId: message.commandId, ok: message.ok === true }
             if (typeof message.error === 'string') data.error = message.error
             if (message.result !== undefined) data.result = message.result
-            reportEvents(view.viewId, [{ type: 'custom', name: 'viewworker-command-result', ts: Date.now(), data }])
+            reportEvents(view.viewId, [{ type: 'custom', name: 'gpp-command-result', ts: Date.now(), data }])
           }
         }
         window.addEventListener('message', onMessage)

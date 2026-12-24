@@ -26,7 +26,7 @@ app-order: 10
 - 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/gpp/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。
 - 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `gpp_open_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
 - 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。
-- 用户可以在聊天中要求操作界面。Agent 用 `gpp_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.viewworker.onCommand`（`window.gpp` 是其别名）处理，并以 `viewworker-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
+- 用户可以在聊天中要求操作界面。Agent 用 `gpp_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.gpp.onCommand` 处理（旧页面使用 `window.viewworker` 别名），并以 `gpp-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
 
 ## 1. 应用目标
 
@@ -36,7 +36,7 @@ app-order: 10
 - 最终提交前必须完成全部题目；所有未作答题都补答完后，才能进入独立的提交确认页面。
 - 每份成功提交的答卷保存为一个独立的 JSON 文件。
 - 每次执行应用时，可以查看已经保存的答卷，也可以开始一份新的答卷。
-- 页面必须通过 ViewWorker 展示；页面本身不能直接读写磁盘，持久化由 agent 完成。
+- 页面必须通过 GPP 展示；页面本身不能直接读写磁盘，持久化由 agent 完成。
 
 ## 2. 当前基线（初始状态）
 
@@ -131,7 +131,7 @@ app-order: 10
 ### 4.5 视觉与无障碍
 
 - 与绘图应用保持一致的卡片式浅色/暗色页面风格，内容区域最大宽度适合阅读，移动端可正常滚动。
-- 页面不得依赖外部资源，必须完全自包含并适配 ViewWorker 沙箱。
+- 页面不得依赖外部资源，必须完全自包含并适配 GPP 沙箱。
 - 所有输入控件都要有 label；单选/多选组应有分组含义；进度和校验错误使用可被辅助技术读取的状态文本。
 - 切换题目后，页面回到顶部。返回首页或放弃当前答卷时，如果已有未提交内容，必须使用页面内确认层，不能使用浏览器原生 `confirm`。
 
@@ -171,7 +171,7 @@ app-order: 10
 2. 提交确认页构造完整的答卷对象，包含所有 10 道题的题目和最终答案。
 3. 提交确认页为本次答卷生成唯一的 `responseId`（例如 UUID）和 `submittedAt`（ISO 8601 UTC 时间）。
 4. 用户点击“提交问卷”时，页面再次校验全部 10 题。
-5. 校验通过后，页面调用 `window.viewworker.emit('survey-submit', response)`。
+5. 校验通过后，页面调用 `window.gpp.emit('survey-submit', response)`。
 6. 发送后，页面停止允许再次提交同一份答卷，并显示“答卷已提交，正在保存”的状态。
 7. Agent 收到 `survey-submit` 后，校验数据、保存 JSON，并重新渲染应用首页，展示更新后的已保存答卷列表和保存成功提示。
 8. 只有 agent 成功写入 JSON 后，才算保存完成；如果写入失败，agent 必须通过界面说明失败，不能显示成功保存的状态。
@@ -184,7 +184,7 @@ app-order: 10
 
 ### 5.6 普通交互的 agent 处理
 
-- ViewWorker 会为输入、焦点、点击、变化、滚动等交互自动产生事件并唤醒 agent。
+- GPP 会为输入、焦点、点击、变化、滚动等交互自动产生事件并唤醒 agent。
 - 除了合法的 `survey-submit` 之外，agent 不得因为普通交互事件重新渲染或重置调查问卷页面，否则会丢失正在填写的草稿。
 - Agent 可以读取或忽略这些事件，但不应改变页面状态。
 - 每次执行/重新执行应用时，页面都必须从 JSON 数据目录重新加载已保存答卷。
@@ -193,8 +193,8 @@ app-order: 10
 ### 5.7 聊天操作
 
 - 用户可以在聊天中要求操作当前问卷页面（例如“选2”“下一题”“提交”）。Agent 把自然语言意图转换为下面的结构化命令，用 `gpp_command` 发送给当前视图，不重绘页面。
-- 页面启动时通过 `window.viewworker.onCommand(runAgentCommand)` 注册命令处理器。命令复用与手动点击相同的状态和校验逻辑，不绕过必答校验、提交确认或 `survey-submit` 校验。
-- 每条命令产生一条自定义事件 `viewworker-command-result`：`data.commandId` 标识命令，`data.ok` 表示页面是否接受，`data.error` 是中文拒绝原因，`data.result` 含 `message`、`answer` 或 `state`。`data.result.state` 汇总当前 `view`、`phase`、`index`、`questionId`、`answered`、`total`、`submitted`。
+- 页面启动时通过 `window.gpp.onCommand(runAgentCommand)` 注册命令处理器。命令复用与手动点击相同的状态和校验逻辑，不绕过必答校验、提交确认或 `survey-submit` 校验。
+- 每条命令产生一条自定义事件 `gpp-command-result`：`data.commandId` 标识命令，`data.ok` 表示页面是否接受，`data.error` 是中文拒绝原因，`data.result` 含 `message`、`answer` 或 `state`。`data.result.state` 汇总当前 `view`、`phase`、`index`、`questionId`、`answered`、`total`、`submitted`。
 
 | 命令 type | 其他字段 | 行为 |
 | --- | --- | --- |
@@ -265,15 +265,15 @@ app-order: 10
 - 如果目录不存在或没有文件，首页显示空状态。
 - 如果已保存答卷数量很多，应在保证最新答卷可查看的前提下分页；具体分页方式可以在执行时补充说明。
 
-## 7. ViewWorker 数据契约
+## 7. GPP 数据契约
 
 - 页面加载时不发送事件。
 - 页面主动发送的唯一应用级事件是 `survey-submit`，其数据为第 6.2 节定义的完整答卷对象。
 - `survey-submit` 必须仅在提交确认页经最后一次校验通过后发送一次；有未作答题时不得发送。
-- ViewWorker 自动捕获页面上的 `click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture`、`custom` 等交互。`survey-submit` 在 ViewWorker 中表现为 `custom` 事件。
+- GPP 自动捕获页面上的 `click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture`、`custom` 等交互。`survey-submit` 在 GPP 中表现为 `custom` 事件。
 - Agent 可以通过 `gpp_events` 读取 `survey-submit` 的完整数据；提交数据只在输入、焦点等普通交互之后发送。
 - Agent 收到普通交互事件时不得重建页面；只有收到合法 `survey-submit` 并完成保存后，才重新渲染为首页。
-- 页面启动时注册 `window.viewworker.onCommand(runAgentCommand)`，接受第 5.7 节的聊天命令；每条命令通过自定义事件 `viewworker-command-result` 回执，不改变页面的持久化数据格式。
+- 页面启动时注册 `window.gpp.onCommand(runAgentCommand)`，接受第 5.7 节的聊天命令；每条命令通过自定义事件 `gpp-command-result` 回执，不改变页面的持久化数据格式。
 - 页面不能使用 `localStorage`、`sessionStorage`、Cookies、`alert`/`confirm`、下载或顶层导航；均不依赖它们。
 - 页面在加载时只渲染首页；答题时只渲染当前题目的 DOM。重新执行应用时，agent 也应保持这一加载方式。
 
@@ -291,13 +291,13 @@ app-order: 10
 - 重新执行应用后，刚才保存的答卷出现在已作答列表中，可以打开查看全部题目和答案。
 - 从首页可以开始新的空白答卷；新答卷不会继承旧答卷的答案。
 - 普通输入、点击、焦点等事件不会导致页面被重绘或草稿丢失。
-- 数据目录、JSON 文件和页面内容均不依赖网络；应用在 ViewWorker 沙箱内可正常运行。
+- 数据目录、JSON 文件和页面内容均不依赖网络；应用在 GPP 沙箱内可正常运行。
 - 页面保持自包含、响应式，并具备必要的标签与无障碍状态。
 
 ## 9. 保存时实现参考
 
-- 首次保存时尚未创建该应用的 ViewWorker 视图；首次执行时创建。
-- 首次执行：2026-12-23，ViewWorker 视图 ID：`vw_569a4272-9ce1-4302-9670-905cb403f11a`。
+- 首次保存时尚未创建该应用的 GPP 视图；首次执行时创建。
+- 首次执行：2026-12-23，GPP 视图 ID：`vw_569a4272-9ce1-4302-9670-905cb403f11a`。
 - 首次执行时已创建数据目录 `$DSH_HOME/gpp/app-data/survey-app/responses/`；保存时没有答卷文件，运行时以该目录中的实际文件为准。
 - 2026-12-23 的 v1.1 流程调整复用同一个视图，界面改为逐题显示并增加提交确认页。
 - 应用文档位置：`apps/survey-app.md`。
@@ -310,7 +310,7 @@ app-order: 10
 - `2026-12-23` v1.0：首次保存调查问卷应用。包含 10 题客户满意度问卷、跳题与乱序作答、提交前全量校验、JSON 答卷存储、已作答答卷查看和开始新答卷。
 - `2026-12-23` v1.1：答题流程改为每页只显示一个题目；保留跳过和上一题；在最后一题后进入补答流程，所有未答题补答完成后才进入独立的提交确认页；提交确认页汇总全部答案并执行最终提交。数据格式不变。
 - `2026-12-23` v1.2：在文档末尾内嵌可运行基线 HTML 和运行数据注入标记，启动和常规重绘可直接由 `gpp_render_app` 读取，不再需要重新生成整页 HTML。界面需求与数据格式不变。
-- `2026-12-23` v1.3：加入聊天操作。基线注册 `window.viewworker.onCommand`，支持开始答卷、选择答案、上一题/下一题、提交、返回修改、返回首页和查看答卷等结构化命令，并用 `viewworker-command-result` 回执；手动点击与聊天操作共用同一份状态和校验。数据格式不变。
+- `2026-12-23` v1.3：加入聊天操作。基线注册 `window.gpp.onCommand`，支持开始答卷、选择答案、上一题/下一题、提交、返回修改、返回首页和查看答卷等结构化命令，并用 `gpp-command-result` 回执；手动点击与聊天操作共用同一份状态和校验。数据格式不变。
 
 ## 11. 可运行基线（HTML）
 
@@ -318,7 +318,7 @@ app-order: 10
 - 启动数据按第 0 节注入 `responses` 和 `flash`；其余界面与行为以正文需求为准。
 - 如果界面需求发生变更，应同步更新本节基线，避免需求与可运行实现不一致。
 
-<!-- viewworker-runtime-html:start -->
+<!-- gpp-runtime-html:start -->
 ```html
 <!doctype html>
 <html lang="zh-CN">
@@ -698,8 +698,8 @@ app-order: 10
 <script>
   (function () {
     // APP_DATA_START
-    var INITIAL_RESPONSES = /*__VIEWWORKER_DATA_START__:responses*/[]/*__VIEWWORKER_DATA_END__:responses*/;
-    var INITIAL_FLASH = /*__VIEWWORKER_DATA_START__:flash*/null/*__VIEWWORKER_DATA_END__:flash*/;
+    var INITIAL_RESPONSES = /*__GPP_DATA_START__:responses*/[]/*__GPP_DATA_END__:responses*/;
+    var INITIAL_FLASH = /*__GPP_DATA_START__:flash*/null/*__GPP_DATA_END__:flash*/;
     // APP_DATA_END
 
     var appId = 'survey-app';
@@ -1331,14 +1331,14 @@ app-order: 10
         enterMakeup();
         return;
       }
-      if (!window.viewworker || typeof window.viewworker.emit !== 'function') {
+      if (!window.gpp || typeof window.gpp.emit !== 'function') {
         els.reviewError.hidden = false;
-        els.reviewError.textContent = '无法提交：ViewWorker 事件通道不可用。请重新打开应用后再试。';
+        els.reviewError.textContent = '无法提交：GPP 事件通道不可用。请重新打开应用后再试。';
         return;
       }
       var response = buildResponse();
       try {
-        window.viewworker.emit('survey-submit', response);
+        window.gpp.emit('survey-submit', response);
       } catch (error) {
         els.reviewError.hidden = false;
         els.reviewError.textContent = '提交失败：无法发送答卷，请重试。';
@@ -1516,8 +1516,8 @@ app-order: 10
       throw new Error('不支持的命令类型：' + type);
     }
 
-    if (window.viewworker && typeof window.viewworker.onCommand === 'function') {
-      window.viewworker.onCommand(runAgentCommand);
+    if (window.gpp && typeof window.gpp.onCommand === 'function') {
+      window.gpp.onCommand(runAgentCommand);
     }
 
     els.startNewButton.addEventListener('click', startNewSurvey);
@@ -1556,4 +1556,4 @@ app-order: 10
 </body>
 </html>
 ```
-<!-- viewworker-runtime-html:end -->
+<!-- gpp-runtime-html:end -->

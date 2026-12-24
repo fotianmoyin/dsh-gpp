@@ -52,7 +52,7 @@ app-version: "1.0"
 
 ## 5. 可运行基线（HTML）
 
-<!-- viewworker-runtime-html:start -->
+<!-- gpp-runtime-html:start -->
 ```html
 <!doctype html>
 <html lang="zh-CN">
@@ -376,7 +376,7 @@ app-version: "1.0"
 <script>
   (function () {
     // APP_DATA_START
-    var APPS = /*__VIEWWORKER_DATA_START__:apps*/[]/*__VIEWWORKER_DATA_END__:apps*/;
+    var APPS = /*__GPP_DATA_START__:apps*/[]/*__GPP_DATA_END__:apps*/;
     // APP_DATA_END
 
     var grid = document.getElementById('appGrid');
@@ -485,4 +485,4 @@ app-version: "1.0"
 </body>
 </html>
 ```
-<!-- viewworker-runtime-html:end -->
+<!-- gpp-runtime-html:end -->

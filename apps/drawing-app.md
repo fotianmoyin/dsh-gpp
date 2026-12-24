@@ -28,9 +28,9 @@ app-order: 20
 ## 1. 应用目标
 
 - 提供一个可自由绘制、圈选和清理的画布界面，作为用户与 agent 之间进行视觉表达和交流的媒介。
-- 用户在画布上的绘制、工具切换、颜色选择、粗细调整、清空和圈选操作都必须能通过 ViewWorker 被 agent 实时感知。
-- Agent 根据用户的圈选轨迹和文字说明执行操作（例如删除圈选范围内的图案），并通过 ViewWorker 更新和展示界面。
-- 页面必须是自包含 HTML，通过 `gpp_render` 展示，并遵守 ViewWorker 的沙箱、事件上报和自动唤醒约定。
+- 用户在画布上的绘制、工具切换、颜色选择、粗细调整、清空和圈选操作都必须能通过 GPP 被 agent 实时感知。
+- Agent 根据用户的圈选轨迹和文字说明执行操作（例如删除圈选范围内的图案），并通过 GPP 更新和展示界面。
+- 页面必须是自包含 HTML，通过 `gpp_render` 展示，并遵守 GPP 的沙箱、事件上报和自动唤醒约定。
 
 ## 2. 当前基线（初始画面）
 
@@ -78,7 +78,7 @@ app-order: 20
 - 按下位置绘制起点圆点，每次移动按上一采样点到新采样点绘制圆头线段。
 - 抬起或取消时提交笔迹：笔迹计数加 1，更新状态，并发送 `draw-stroke` 事件。
 - `draw-stroke` 字段：`color`、`lineWidth`、`points`（采样点数）、`boundsWidth`、`boundsHeight`（逻辑坐标范围）。
-- 自由绘制和圈选的完整路径不能只依赖 `draw-stroke` 摘要；应以 ViewWorker 自动捕获的 `gesture` 事件为准。
+- 自由绘制和圈选的完整路径不能只依赖 `draw-stroke` 摘要；应以 GPP 自动捕获的 `gesture` 事件为准。
 
 ### 4.2 圆形
 
@@ -98,7 +98,7 @@ app-order: 20
 
 - 点击工具按钮切换当前工具，并更新按钮的激活状态。
 - 点击色块切换当前颜色；点击粗细滑块/输入控件更新当前线宽。
-- 这些交互由 ViewWorker 自动捕获为 `click`、`input`、`change` 等事件。
+- 这些交互由 GPP 自动捕获为 `click`、`input`、`change` 等事件。
 
 ### 4.5 状态
 
@@ -109,7 +109,7 @@ app-order: 20
 ### 4.6 Agent 圈选操作
 
 - 用户会用画笔在画布上圈出某个区域，并在对话中说明要对该区域做什么。
-- Agent 必须从 ViewWorker 的 `gesture` 事件读取完整采样路径、边界、目标显示尺寸和画布 intrinsic 尺寸，并把路径坐标映射到 `900 × 560` 画布坐标。
+- Agent 必须从 GPP 的 `gesture` 事件读取完整采样路径、边界、目标显示尺寸和画布 intrinsic 尺寸，并把路径坐标映射到 `900 × 560` 画布坐标。
 - 对“删除圈住的部分”这类请求：
   - 以圈选路径围成的闭合多边形为范围。
   - 删除范围内原有的蓝/绿/红图案，恢复为白色网格背景。
@@ -118,14 +118,14 @@ app-order: 20
   - 通过 `gpp_render` 更新界面。
 - 操作应基于用户实际产生的圈选数据；没有收到新的圈选事件时，不得凭空猜测新的删除范围。
 
-## 5. ViewWorker 数据契约
+## 5. GPP 数据契约
 
-- 页面通过 `window.viewworker.emit(name, data)` 发送以下应用级事件：
+- 页面通过 `window.gpp.emit(name, data)` 发送以下应用级事件：
   - `draw-stroke`：画笔笔迹摘要。
   - `draw-circle`：圆形摘要。
   - `canvas-clear`：清空画布。
-- 以上事件在 ViewWorker 中表现为 `custom` 类型，并携带对应名称和数据。
-- ViewWorker 自动捕获：`click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture`、`custom`。
+- 以上事件在 GPP 中表现为 `custom` 类型，并携带对应名称和数据。
+- GPP 自动捕获：`click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture`、`custom`。
 - 画布上的主指针拖拽必须产生 `gesture` 事件；手势数据包含：
   - 采样点路径（最多 80 点，目标本地坐标）；
   - 路径边界；
@@ -133,12 +133,12 @@ app-order: 20
   - canvas 的 intrinsic 尺寸；
   - 指针类型和持续时间。
 - 手势路径是删除圈选区域等视觉操作的权威来源。页面提供的视觉语义数据（颜色、线宽、半径等）用于理解具体工具状态。
-- 页面的所有交互事件均应被 ViewWorker 捕获并可在需要时通过 `gpp_events` 读取；新事件按 ViewWorker 约定自动唤醒所属会话。
+- 页面的所有交互事件均应被 GPP 捕获并可在需要时通过 `gpp_events` 读取；新事件按 GPP 约定自动唤醒所属会话。
 - 页面加载、内部重绘或一次性状态初始化不得调用 `emit`，避免产生自动唤醒循环。
 
 ## 6. 验收标准
 
-- 页面能在 ViewWorker 中加载，没有脚本错误，也没有页面加载时自动产生的事件。
+- 页面能在 GPP 中加载，没有脚本错误，也没有页面加载时自动产生的事件。
 - 初始画面符合第 2 节和附录 A：
   - 蓝色外圆、绿色环带和红色内圆均存在；
   - 红色内圆内部没有填充颜色，显示网格；
@@ -148,7 +148,7 @@ app-order: 20
 - 画布上的拖拽产生包含完整路径的 `gesture` 事件；圈选删除可以据此准确执行。
 - 页面主动事件与第 5 节一致，且可以被读取和自动唤醒。
 - 状态文字变化不会导致头部换行或画布位移。
-- 页面完全自包含，不依赖外部资源，并适配 ViewWorker 沙箱。
+- 页面完全自包含，不依赖外部资源，并适配 GPP 沙箱。
 
 ## 7. 保存时实现参考
 
@@ -160,7 +160,7 @@ app-order: 20
 
 ## 8. 版本记录
 
-- `2026-12-23` v1.0：首次将绘图应用保存为应用需求文档。包含画笔/圆形工具、颜色、粗细、清空、ViewWorker 交互捕获、红圈内部留空和先前橙圈删除缺口。
+- `2026-12-23` v1.0：首次将绘图应用保存为应用需求文档。包含画笔/圆形工具、颜色、粗细、清空、GPP 交互捕获、红圈内部留空和先前橙圈删除缺口。
 - `2026-12-23` v1.1：在文档末尾内嵌可运行基线 HTML；启动可直接由 `gpp_render_app` 读取，不再需要重新生成整页 HTML。界面需求不变。
 
 ## 附录 A：当前删除缺口多边形（逻辑坐标，`900 × 560`）
@@ -187,7 +187,7 @@ app-order: 20
 - 本节的 HTML 是保存时的可运行界面基线，包含第 2 节和第 7 节所述的初始构图。启动时由 `gpp_render_app` 直接读取，不需要重新生成。
 - 如果界面需求或用户要求保存的画面发生变化，应同步更新本节基线。
 
-<!-- viewworker-runtime-html:start -->
+<!-- gpp-runtime-html:start -->
 ```html
 <!doctype html>
 <html lang="zh-CN">
@@ -420,8 +420,8 @@ app-order: 20
     pctx.scale(DPR, DPR);
 
     function emit(name, data) {
-      if (window.viewworker && typeof window.viewworker.emit === 'function') {
-        window.viewworker.emit(name, data);
+      if (window.gpp && typeof window.gpp.emit === 'function') {
+        window.gpp.emit(name, data);
       }
     }
 
@@ -787,4 +787,4 @@ app-order: 20
 </body>
 </html>
 ```
-<!-- viewworker-runtime-html:end -->
+<!-- gpp-runtime-html:end -->

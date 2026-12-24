@@ -42,7 +42,7 @@
 
 - 包名仍为 `@local/viewworker`；
 - GitHub 仓库仍为 `dsh-viewworker`；
-- 旧应用文档中的 ViewWorker 术语、运行时标记和部分内部标识还没有全部改为 GPP；
+- 旧应用文档中的部分 ViewWorker 术语、内部投影键、客户端模块/标签内部 ID 及部分路由名称还没有全部改为 GPP；
 - 插件市场条目仍指向旧的 `dsh-viewworker` 仓库。
 
 ## 3. 迁移原则
@@ -72,7 +72,10 @@
 
 - 已将存储根目录迁移为 `$DSH_HOME/gpp`。插件启动时会把 `$DSH_HOME/viewworker` 复制到新目录，不覆盖新目录中已存在的文件，并写入 `.gpp-storage-migrated` 标记；旧目录保留为备份。
 - 应用文档中的 `$DSH_HOME/gpp/app-data/...` 路径已更新；已有问卷答卷和绘图基线会随整个目录复制迁移。
-- 尚待处理：会话投影键（`viewworker`、`viewworkerControl`、`viewworkerCommand`）的迁移，以及客户端标签/模块内部 ID、页面运行时标记和命令结果事件名。迁移时要保证当前会话和旧视图可继续打开。
+- 新应用文档使用 `<!-- gpp-runtime-html:start/end -->` 和 `/*__GPP_DATA_START__:key*/.../*__GPP_DATA_END__:key*/`；宿主的标记解析同时兼容旧的 `viewworker-runtime-html` 和 `__VIEWWORKER_DATA_*` 标记。
+- 页面桥以 `window.gpp` 为主，`window.viewworker` 保留为兼容别名；手势面优先使用 `data-gpp-gesture`，旧 `data-viewworker-gesture` 仍兼容。
+- 命令回执事件改为 `gpp-command-result`，相关技能、工具说明和文档已同步。
+- 尚待处理：会话投影键（`viewworker`、`viewworkerControl`、`viewworkerCommand`）的迁移，以及客户端模块/标签内部 ID、部分内部路由与会话存储键。迁移时要保证当前会话和旧视图可继续打开。
 
 ### 阶段 4：项目、包和仓库的改名
 

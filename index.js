@@ -30,9 +30,11 @@ const VIEW_TOOL_NAMES = new Set([
 const CONTROL_TOOL_NAMES = new Set(['gpp_open', 'gpp_close', 'viewworker_open', 'viewworker_close'])
 const COMMAND_TOOL_NAMES = new Set(['gpp_command', 'viewworker_command'])
 const VIEW_ID = /^vw_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const RUNTIME_HTML_START = '<!-- viewworker-runtime-html:start -->'
-const RUNTIME_HTML_END = '<!-- viewworker-runtime-html:end -->'
-const DATA_MARKER_SOURCE = String.raw`\/\*__VIEWWORKER_DATA_START__:([A-Za-z0-9_-]+)\*\/([\s\S]*?)\/\*__VIEWWORKER_DATA_END__:\1\*\/`
+const RUNTIME_HTML_MARKERS = [
+  ['<!-- gpp-runtime-html:start -->', '<!-- gpp-runtime-html:end -->'],
+  ['<!-- viewworker-runtime-html:start -->', '<!-- viewworker-runtime-html:end -->'],
+]
+const DATA_MARKER_SOURCE = String.raw`\/\*__(VIEWWORKER|GPP)_DATA_START__:([A-Za-z0-9_-]+)\*\/([\s\S]*?)\/\*__\1_DATA_END__:\2\*\/`
 
 const MAX_TITLE_CHARS = 120
 const MAX_HTML_BYTES = 2 * 1024 * 1024
@@ -83,7 +85,7 @@ GPP 是系统层，每个 GPP 应用文档都是一份可执行任务清单。�
 
 ## 处理页面
 
-- 界面交互由 ViewWorker 自动采集并唤醒本会话；需要完整轨迹时调用 gpp_events。主屏默认通过当前会话的 ViewWorker 标签页显示。
+- 界面交互由 ViewWorker 自动采集并唤醒本会话；需要完整轨迹时调用 gpp_events。主屏默认通过当前会话的 GPP 标签页显示。
 - 按应用文档的“操作与行为”处理事件；只有确实需要更新画面时才重绘。不要因为普通输入、焦点、点击或滚动事件重绘，除非文档要求。
 - 如果只需要更新应用运行数据（例如问卷提交后回到首页），使用同一个 view_id 再次调用 gpp_open_app 并传入更新后的 replacements；不要重新生成 HTML。只有确实要改变界面本身时，才使用 gpp_render 或修改文档中的基线。
 - 页面加载时不能主动发送应用级事件；只有文档约定的合法交互才触发保存或重绘。
@@ -91,8 +93,8 @@ GPP 是系统层，每个 GPP 应用文档都是一份可执行任务清单。�
 ## 在聊天中操作界面
 
 - 用户在聊天里要求操作当前界面（例如“选2”“下一题”“提交”）时，这是明确的操作指令，应把意图转换为当前页面支持的命令，用 gpp_command 发给实时页面；不要重绘或重置页面。
-- 先查看应用文档的命令约定与当前状态。命令对象必须带 type；命令处理器由页面通过 window.viewworker.onCommand(handler) 或 window.gpp.onCommand(handler) 注册，只有已注册且接受该命令的页面才会改变。
-- 发送后调用 gpp_events 查看新的交互事件和 viewworker-command-result（data.ok、data.error、data.result）。只有收到成功回执才告诉用户操作已完成；没有回执或 ok:false 时说明页面不支持或拒绝了该命令，不得声称已生效。
+- 先查看应用文档的命令约定与当前状态。命令对象必须带 type；命令处理器由页面通过 window.gpp.onCommand(handler) 注册（旧页面使用 window.viewworker.onCommand 别名），只有已注册且接受该命令的页面才会改变。
+- 发送后调用 gpp_events 查看新的交互事件和 gpp-command-result（data.ok、data.error、data.result）。只有收到成功回执才告诉用户操作已完成；没有回执或 ok:false 时说明页面不支持或拒绝了该命令，不得声称已生效。
 - 如果页面没有命令处理器，不要为了执行聊天操作而擅自重绘页面破坏现有状态；除非用户要求修改页面，否则说明该页面尚不支持聊天操作。
 - 完成后向用户说明应用已启动。`
 
@@ -105,7 +107,7 @@ const APP_SKILL = {
 }
 
 /**
- * Bridge injected into generated HTML. It exposes `window.viewworker.emit`
+ * Bridge injected into generated HTML. It exposes `window.gpp.emit`
  * and reports DOM interactions to the embedding Client through postMessage.
  * Kept as a raw string so the regexes and escapes survive exactly as written.
  */
@@ -403,7 +405,7 @@ const BRIDGE_SCRIPT = String.raw`
     while (node && node.nodeType === 1) {
       var tag = String(node.tagName || '').toLowerCase()
       if (tag === 'canvas' || tag === 'svg') return node
-      if (typeof node.hasAttribute === 'function' && node.hasAttribute('data-viewworker-gesture')) return node
+      if (typeof node.hasAttribute === 'function' && (node.hasAttribute('data-gpp-gesture') || node.hasAttribute('data-gpp-gesture'))) return node
       node = node.parentElement
     }
     return null
@@ -799,13 +801,14 @@ function markdownAppTitle(markdown) {
 }
 
 function extractRuntimeHtml(markdown) {
-  const start = markdown.indexOf(RUNTIME_HTML_START)
-  const end = markdown.indexOf(RUNTIME_HTML_END, start < 0 ? 0 : start + RUNTIME_HTML_START.length)
-  if (start >= 0 || end >= 0) {
+  for (const [startMarker, endMarker] of RUNTIME_HTML_MARKERS) {
+    const start = markdown.indexOf(startMarker)
+    const end = markdown.indexOf(endMarker, start < 0 ? 0 : start + startMarker.length)
+    if (start < 0 && end < 0) continue
     if (start < 0 || end < 0 || end < start) {
       throw new Error('gpp_render_app: the runtime HTML markers are incomplete')
     }
-    const region = markdown.slice(start + RUNTIME_HTML_START.length, end)
+    const region = markdown.slice(start + startMarker.length, end)
     const fence = /```(?:html)?[ \t]*\r?\n([\s\S]*?)\r?\n```/i.exec(region)
     if (fence === null) {
       throw new Error('gpp_render_app: the runtime HTML marker block has no fenced code block')
@@ -835,14 +838,14 @@ function applyDataReplacements(html, replacements) {
   if (replacements === undefined) return { html, applied: [] }
   if (!isRecord(replacements)) throw new Error('gpp_render_app: replacements must be an object')
   const applied = new Set()
-  const updated = html.replace(new RegExp(DATA_MARKER_SOURCE, 'g'), (match, key) => {
+  const updated = html.replace(new RegExp(DATA_MARKER_SOURCE, 'g'), (match, _family, key) => {
     if (!Object.prototype.hasOwnProperty.call(replacements, key)) return match
     applied.add(key)
-    return `/*__VIEWWORKER_DATA_START__:${key}*/${scriptJson(replacements[key])}/*__VIEWWORKER_DATA_END__:${key}*/`
+    return `/*__GPP_DATA_START__:${key}*/${scriptJson(replacements[key])}/*__GPP_DATA_END__:${key}*/`
   })
   const unknown = Object.keys(replacements).filter(key => !applied.has(key))
   if (unknown.length > 0) {
-    const available = [...html.matchAll(new RegExp(DATA_MARKER_SOURCE, 'g'))].map(match => match[1])
+    const available = [...html.matchAll(new RegExp(DATA_MARKER_SOURCE, 'g'))].map(match => match[2])
     throw new Error(`gpp_render_app: no replacement marker named ${unknown.map(key => `"${key}"`).join(', ')}; available markers: ${available.length > 0 ? available.join(', ') : 'none'}`)
   }
   return { html: updated, applied: [...applied] }
@@ -1577,7 +1580,7 @@ function registerViewWorker(ctx) {
       ? null
       : parseViewId(args.view_id)
     if (requestedId === null && args.view_id !== undefined && args.view_id !== null && args.view_id !== '') {
-      throw new Error('gpp_render: view_id is not a ViewWorker view identifier')
+      throw new Error('gpp_render: view_id is not a GPP view identifier')
     }
     const sessionId = exec.agent && typeof exec.agent.id === 'string' ? exec.agent.id : 'unknown'
     const renderId = randomUUID()
@@ -1744,7 +1747,7 @@ function registerViewWorker(ctx) {
   async function readEvents(args, exec) {
     if (!isRecord(args)) throw new Error('gpp_events: arguments must be an object')
     const viewId = parseViewId(args.view_id)
-    if (viewId === null) throw new Error('gpp_events: view_id is not a ViewWorker view identifier')
+    if (viewId === null) throw new Error('gpp_events: view_id is not a GPP view identifier')
     const view = await getView(viewId)
     if (view === undefined) {
       throw new Error(`gpp_events: view "${viewId}" does not exist`)
@@ -1792,7 +1795,7 @@ function registerViewWorker(ctx) {
     let requestedId = null
     if (args.view_id !== undefined && args.view_id !== null && args.view_id !== '') {
       requestedId = parseViewId(args.view_id)
-      if (requestedId === null) throw new Error('gpp_open: view_id is not a ViewWorker view identifier')
+      if (requestedId === null) throw new Error('gpp_open: view_id is not a GPP view identifier')
     }
     const sessionId = exec.agent && typeof exec.agent.id === 'string' ? exec.agent.id : 'unknown'
     const current = currentSessionView(exec)
@@ -1856,7 +1859,7 @@ function registerViewWorker(ctx) {
     let targetId = currentId
     if (args.view_id !== undefined && args.view_id !== null && args.view_id !== '') {
       const requestedId = parseViewId(args.view_id)
-      if (requestedId === null) throw new Error('gpp_command: view_id is not a ViewWorker view identifier')
+      if (requestedId === null) throw new Error('gpp_command: view_id is not a GPP view identifier')
       if (currentId !== null && requestedId !== currentId) {
         throw new Error('gpp_command: only the session\'s current interface can be commanded; open it with gpp_open first')
       }
@@ -1881,7 +1884,7 @@ function registerViewWorker(ctx) {
 
   const renderTool = {
     name: 'gpp_render',
-    description: 'Render or update an interactive interface for the current user. It is available in the ViewWorker tab of the right sidebar and from the Interface opener above the composer. Write a complete, self-contained HTML document with inline CSS and JavaScript; relative asset URLs resolve against the DSH page, so use absolute or data URLs for external assets. The sandbox permits scripts and forms but blocks browser storage, alert/confirm/prompt, popups, downloads, top-level navigation, and same-origin access. The plugin records clicks (with element-local coordinates and target dimensions), typing, changes, focus, form submissions, scrolling, pointer drags on canvas, SVG, and data-viewworker-gesture surfaces (as gesture events with sampled local point paths, bounds, and canvas intrinsic dimensions), and calls the page makes to window.viewworker.emit(name, data). The tab opens automatically when possible. Every captured interaction is delivered back to this session automatically as a ViewWorker notice; you can end your turn after rendering instead of polling. Notices are batched and coalesced, and events already read with gpp_events are not repeated. Use gpp_events to inspect stored events by cursor or to wait synchronously for the next event. Pages should call window.viewworker.emit only in response to a user action or a deliberate one-off notice, not on every load or update, since an automatic wake can trigger a render that emits again and creates a loop. To start or update a ViewWorker app from a document with an embedded runnable baseline, use gpp_render_app instead of sending its HTML.',
+    description: 'Render or update an interactive interface for the current user. It is available in the GPP tab of the right sidebar and from the Interface opener above the composer. Write a complete, self-contained HTML document with inline CSS and JavaScript; relative asset URLs resolve against the DSH page, so use absolute or data URLs for external assets. The sandbox permits scripts and forms but blocks browser storage, alert/confirm/prompt, popups, downloads, top-level navigation, and same-origin access. The plugin records clicks (with element-local coordinates and target dimensions), typing, changes, focus, form submissions, scrolling, pointer drags on canvas, SVG, and data-gpp-gesture surfaces (as gesture events with sampled local point paths, bounds, and canvas intrinsic dimensions), and calls the page makes to window.gpp.emit(name, data). The tab opens automatically when possible. Every captured interaction is delivered back to this session automatically as a GPP notice; you can end your turn after rendering instead of polling. Notices are batched and coalesced, and events already read with gpp_events are not repeated. Use gpp_events to inspect stored events by cursor or to wait synchronously for the next event. Pages should call window.gpp.emit only in response to a user action or a deliberate one-off notice, not on every load or update, since an automatic wake can trigger a render that emits again and creates a loop. To start or update a GPP app from a document with an embedded runnable baseline, use gpp_render_app instead of sending its HTML.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -1909,7 +1912,7 @@ function registerViewWorker(ctx) {
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `${value.updated ? 'Updated' : 'Rendered'} interactive interface "${value.title}" as view ${value.viewId}. It is available in the ViewWorker tab of the right sidebar; use the Interface opener above the composer to reveal it if the tab is hidden. You can end your turn: interactions are delivered back automatically as batched ViewWorker notices, and a notice starts a new turn when you are idle. Notices wait while a turn is active, and events you read with gpp_events are not repeated in an automatic notice. Pointer drags on canvas/SVG surfaces are recorded as gesture events with local coordinates and bounds; call gpp_events to read the full sampled path. Pass the cursor from your previous gpp_events result as after; use 0 to read stored interactions.`,
+        text: `${value.updated ? 'Updated' : 'Rendered'} interactive interface "${value.title}" as view ${value.viewId}. It is available in the GPP tab of the right sidebar; use the Interface opener above the composer to reveal it if the tab is hidden. You can end your turn: interactions are delivered back automatically as batched GPP notices, and a notice starts a new turn when you are idle. Notices wait while a turn is active, and events you read with gpp_events are not repeated in an automatic notice. Pointer drags on canvas/SVG surfaces are recorded as gesture events with local coordinates and bounds; call gpp_events to read the full sampled path. Pass the cursor from your previous gpp_events result as after; use 0 to read stored interactions.`,
       }],
       presentationMeta: (_args, value) => ({
         kind: 'viewworker',
@@ -1927,7 +1930,7 @@ function registerViewWorker(ctx) {
 
   const renderAppTool = {
     name: 'gpp_render_app',
-    description: 'Render or update a ViewWorker interface from a workspace file without sending its HTML through the model. For a Markdown app document, this reads the embedded runtime HTML block directly; for an .html file, it reads the file directly. Use this to start or update a ViewWorker app that has a runnable baseline, especially a shared app document, instead of regenerating its HTML. Runtime data can be injected through replacements without rewriting the page. The file must be inside the current workspace; relative paths resolve against it. The resulting interface behaves exactly like one rendered with gpp_render, and interactions still wake this session.',
+    description: 'Render or update a GPP interface from a workspace file without sending its HTML through the model. For a Markdown app document, this reads the embedded runtime HTML block directly; for an .html file, it reads the file directly. Use this to start or update a GPP app that has a runnable baseline, especially a shared app document, instead of regenerating its HTML. Runtime data can be injected through replacements without rewriting the page. The file must be inside the current workspace; relative paths resolve against it. The resulting interface behaves exactly like one rendered with gpp_render, and interactions still wake this session.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -1938,7 +1941,7 @@ function registerViewWorker(ctx) {
         replacements: {
           type: 'object',
           additionalProperties: true,
-          description: 'JSON values keyed by baseline data markers. A marker wraps its current value as /*__VIEWWORKER_DATA_START__:key*/value/*__VIEWWORKER_DATA_END__:key*/. Provided keys replace the value between the markers; omitted keys keep their defaults. Unknown keys are rejected.',
+          description: 'JSON values keyed by baseline data markers. A marker wraps its current value as /*__GPP_DATA_START__:key*/value/*__GPP_DATA_END__:key*/. The legacy __VIEWWORKER_DATA_* markers are still accepted. Provided keys replace the value between the markers; omitted keys keep their defaults. Unknown keys are rejected.',
         },
       },
       required: ['path'],
@@ -1947,7 +1950,7 @@ function registerViewWorker(ctx) {
       schema: renderTool.output.schema,
       render: (_args, value) => [{
         type: 'text',
-        text: `${value.updated ? 'Updated' : 'Rendered'} interactive interface "${value.title}" as view ${value.viewId} from a workspace file without regenerating its HTML. It is available in the ViewWorker tab of the right sidebar; use the Interface opener above the composer to reveal it if the tab is hidden. Interactions are delivered back automatically as batched ViewWorker notices; call gpp_events with view_id "${value.viewId}" to inspect them.`,
+        text: `${value.updated ? 'Updated' : 'Rendered'} interactive interface "${value.title}" as view ${value.viewId} from a workspace file without regenerating its HTML. It is available in the GPP tab of the right sidebar; use the Interface opener above the composer to reveal it if the tab is hidden. Interactions are delivered back automatically as batched GPP notices; call gpp_events with view_id "${value.viewId}" to inspect them.`,
       }],
       presentationMeta: renderTool.output.presentationMeta,
     },
@@ -2012,7 +2015,7 @@ function registerViewWorker(ctx) {
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `${value.updated ? 'Updated' : 'Opened'} the GPP home screen as view ${value.viewId} with ${value.appCount} app${value.appCount === 1 ? '' : 's'}${value.apps.length > 0 ? ` (${value.apps.map(app => app.title || app.name).join(', ')})` : ''}. The home is available in the ViewWorker tab of the right sidebar. Clicking an app icon emits a gpp-open-app event with the app id; handle it by opening that GPP app with gpp_open_app. The AI can also open an app directly with gpp_open_app. End your turn and new interactions will wake this session.`,
+        text: `${value.updated ? 'Updated' : 'Opened'} the GPP home screen as view ${value.viewId} with ${value.appCount} app${value.appCount === 1 ? '' : 's'}${value.apps.length > 0 ? ` (${value.apps.map(app => app.title || app.name).join(', ')})` : ''}. The home is available in the GPP tab of the right sidebar. Clicking an app icon emits a gpp-open-app event with the app id; handle it by opening that GPP app with gpp_open_app. The AI can also open an app directly with gpp_open_app. End your turn and new interactions will wake this session.`,
       }],
       presentationMeta: renderTool.output.presentationMeta,
     },
@@ -2065,7 +2068,7 @@ function registerViewWorker(ctx) {
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `Opened GPP app "${value.appName}" (${value.appId}) as view ${value.viewId}. The app is available in the ViewWorker tab of the right sidebar. Interactions are delivered back automatically as batched notices; use gpp_events with view_id "${value.viewId}" to inspect the trace and the app\'s command acknowledgements.`,
+        text: `Opened GPP app "${value.appName}" (${value.appId}) as view ${value.viewId}. The app is available in the GPP tab of the right sidebar. Interactions are delivered back automatically as batched notices; use gpp_events with view_id "${value.viewId}" to inspect the trace and the app\'s command acknowledgements.`,
       }],
       presentationMeta: renderTool.output.presentationMeta,
     },
@@ -2085,7 +2088,7 @@ function registerViewWorker(ctx) {
 
   const openTool = {
     name: 'gpp_open',
-    description: 'Open or reveal a stored ViewWorker interface in the right sidebar without rendering new HTML. Pass view_id to switch to a specific stored interface, or omit it to open this session\'s current interface. Opening the current interface preserves its live page state. Switching to another interface makes it the session\'s current interface; if the ViewWorker tab is open it loads that stored HTML. The tab is opened or focused and a collapsed sidebar is expanded. Only interfaces owned by this session can be opened. Stored HTML and event history are not modified. Use gpp_render or gpp_render_app to change an interface and gpp_close to close the tab.',
+    description: 'Open or reveal a stored GPP interface in the right sidebar without rendering new HTML. Pass view_id to switch to a specific stored interface, or omit it to open this session\'s current interface. Opening the current interface preserves its live page state. Switching to another interface makes it the session\'s current interface; if the GPP tab is open it loads that stored HTML. The tab is opened or focused and a collapsed sidebar is expanded. Only interfaces owned by this session can be opened. Stored HTML and event history are not modified. Use gpp_render or gpp_render_app to change an interface and gpp_close to close the tab.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -2113,8 +2116,8 @@ function registerViewWorker(ctx) {
       render: (_args, value) => [{
         type: 'text',
         text: value.changed
-          ? `Opened interactive interface "${value.title}" (view ${value.viewId}) and made it this session's current interface in the ViewWorker tab. The stored HTML and event history were not changed. Use gpp_close to close the tab; use gpp_events with view_id "${value.viewId}" to inspect interactions.`
-          : `Opened the current interactive interface "${value.title}" (view ${value.viewId}) in the ViewWorker tab without reloading its page. Use gpp_close to close the tab.`,
+          ? `Opened interactive interface "${value.title}" (view ${value.viewId}) and made it this session's current interface in the GPP tab. The stored HTML and event history were not changed. Use gpp_close to close the tab; use gpp_events with view_id "${value.viewId}" to inspect interactions.`
+          : `Opened the current interactive interface "${value.title}" (view ${value.viewId}) in the GPP tab without reloading its page. Use gpp_close to close the tab.`,
       }],
       presentationMeta: (_args, value) => {
         if (!value.changed) {
@@ -2149,7 +2152,7 @@ function registerViewWorker(ctx) {
 
   const closeTool = {
     name: 'gpp_close',
-    description: 'Close the ViewWorker tab for this session. This only closes the displayed interface: the stored view, its HTML, and its event history remain unchanged and can be reopened with gpp_open or the Interface opener. If no ViewWorker tab is open this is a no-op. Nothing is deleted.',
+    description: 'Close the GPP tab for this session. This only closes the displayed interface: the stored view, its HTML, and its event history remain unchanged and can be reopened with gpp_open or the Interface opener. If no GPP tab is open this is a no-op. Nothing is deleted.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -2167,7 +2170,7 @@ function registerViewWorker(ctx) {
       },
       render: () => [{
         type: 'text',
-        text: 'Requested closing the ViewWorker interface tab for this session. The stored interface, its HTML, and its event history remain; use gpp_open to reopen it.',
+        text: 'Requested closing the GPP interface tab for this session. The stored interface, its HTML, and its event history remain; use gpp_open to reopen it.',
       }],
       presentationMeta: (_args, value) => ({
         kind: CONTROL_META_KIND,
@@ -2183,7 +2186,7 @@ function registerViewWorker(ctx) {
 
   const commandTool = {
     name: 'gpp_command',
-    description: 'Send a structured app-defined command to the current live ViewWorker interface without reloading or replacing it. The page handles commands only if its HTML registered window.viewworker.onCommand(handler); the command object must include a non-empty string "type" and may include app-defined fields. Use this for chat-driven operations such as selecting an option, pressing next/previous, or submitting when the user asks in chat instead of clicking. This preserves the interface\'s in-memory state and draft. The call queues delivery through the live page and returns without waiting. Read gpp_events for resulting interactions and a custom viewworker-command-result event (data.ok is true or false, data.error explains a rejection). If no result arrives, the page may not support commands.',
+    description: 'Send a structured app-defined command to the current live GPP interface without reloading or replacing it. The page handles commands only if its HTML registered window.gpp.onCommand(handler); the command object must include a non-empty string "type" and may include app-defined fields. Use this for chat-driven operations such as selecting an option, pressing next/previous, or submitting when the user asks in chat instead of clicking. This preserves the interface\'s in-memory state and draft. The call queues delivery through the live page and returns without waiting. Read gpp_events for resulting interactions and a custom gpp-command-result event (data.ok is true or false, data.error explains a rejection). If no result arrives, the page may not support commands.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -2221,7 +2224,7 @@ function registerViewWorker(ctx) {
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `Queued command "${value.command.type}" for live interface "${value.title}" (view ${value.viewId}) without reloading it. Call gpp_events with after ${value.cursor} to see the resulting interactions and the viewworker-command-result acknowledgement. The page must register window.viewworker.onCommand(handler) and choose to accept the command; check that acknowledgement before telling the user the action succeeded.`,
+        text: `Queued command "${value.command.type}" for live interface "${value.title}" (view ${value.viewId}) without reloading it. Call gpp_events with after ${value.cursor} to see the resulting interactions and the gpp-command-result acknowledgement. The page must register window.gpp.onCommand(handler) and choose to accept the command; check that acknowledgement before telling the user the action succeeded.`,
       }],
       presentationMeta: (_args, value) => ({
         kind: COMMAND_META_KIND,
@@ -2238,7 +2241,7 @@ function registerViewWorker(ctx) {
 
   const eventsTool = {
     name: 'gpp_events',
-    description: 'Read or wait for interaction events captured from a ViewWorker interface. New events normally wake this session automatically; use this tool to inspect the stored trace by cursor, to wait synchronously for the next event, or to catch up. Gesture events retain their full sampled point path in data, with target-local bounds, target display size, intrinsic canvas size, and pointer type. Click events include localX, localY, targetWidth, targetHeight, and canvas intrinsic dimensions. Events returned by this tool are marked as seen and are not repeated in an automatic notice. Returns events whose sequence is greater than after. Set wait_ms above zero to wait for at least one new event before returning; the wait times out and returns no events when nothing arrives. Use the returned cursor as after in the next call so events are not read twice.',
+    description: 'Read or wait for interaction events captured from a GPP interface. New events normally wake this session automatically; use this tool to inspect the stored trace by cursor, to wait synchronously for the next event, or to catch up. Gesture events retain their full sampled point path in data, with target-local bounds, target display size, intrinsic canvas size, and pointer type. Click events include localX, localY, targetWidth, targetHeight, and canvas intrinsic dimensions. Events returned by this tool are marked as seen and are not repeated in an automatic notice. Returns events whose sequence is greater than after. Set wait_ms above zero to wait for at least one new event before returning; the wait times out and returns no events when nothing arrives. Use the returned cursor as after in the next call so events are not read twice.',
     parameters: {
       type: 'object',
       additionalProperties: false,
