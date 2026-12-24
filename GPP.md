@@ -38,7 +38,7 @@
 - 右侧 ViewWorker 标签页/打开器的显示名改为 **GPP**，插件描述改为 GPP 系统说明。
 - 插件版本提升到 `2.0.0`。
 
-插件市场条目仍指向旧的 `dsh-viewworker` 仓库；发布和条目更新属于阶段 5。
+插件市场提交已更新为 `dsh-gpp`，发布也已完成；现有 PR 仍需通过仓库 24 小时年龄门槛并等待维护者合并。
 
 ViewWorker 作为界面透传层，仍保留少量内部传输标识：会话投影键（`viewworker`、`viewworkerControl`、`viewworkerCommand`）、右侧标签页 ID/kind、会话控制存储键、传输路由，以及桥脚本自身的属性标记。这些标识不面向用户，保留它们可以让既有会话、旧视图和已生成页面继续工作。GPP 的包、仓库、工具、应用元数据、存储根目录、运行时/数据标记、桥 API 和文档已经以 GPP 为主。
 
@@ -94,12 +94,13 @@ ViewWorker 作为界面透传层，仍保留少量内部传输标识：会话投
 
 迁移过程中，本机 `plugin_manager` 的 pnpm 子进程因 Electron Node 的证书库缺少系统根证书而无法访问 registry。最终通过 DSH CLI（`dsh plugin --profile desktop add <目录>`）并给该命令设置 `NODE_OPTIONS=--use-system-ca` 完成本地 profile 迁移。这属于运行环境问题，不影响包内容。
 
-### 阶段 5：发布和插件市场
+### 阶段 5：发布和插件市场（进行中）
 
-- 发布新的 GPP 版本 tag 和 release tarball。
-- 将现有插件市场提交（`awesome-dsh-plugin` PR）从 `dsh-viewworker` 更新到 `dsh-gpp`，或在新仓库改名后重新提交。
-- 确保市场条目的描述、条目文件名、仓库 URL 和 `latest/download` 资产名都指向新标识。
-- 发布前用干净 profile 验证从市场/Release 安装，不依赖本地 link。
+- [x] 发布 `v2.0.0` tag 和 GitHub Release；资产名为 `gpp.tgz`，SHA-256 为 `10E106CF4060109F07B6B97BEB19203D475644004438C2FD6F60878F1B0E7169`。
+- [x] README 安装地址更新为 `https://github.com/fotianmoyin/dsh-gpp/releases/latest/download/gpp.tgz`。
+- [x] 现有插件市场提交 `awesome-dsh-plugin#25764` 已更新：标题、正文、条目文件 `data/plugins/fotianmoyin__dsh-gpp.yml`、仓库 URL 和 tarball URL 均指向 GPP。PR 相对 base 只新增一个条目文件。
+- [ ] PR 的仓库年龄门槛：仓库创建于 `2026-12-23T06:55:16Z`，24 小时门槛为 `2026-12-24T06:55:16Z`（Asia/Shanghai 14:55）。当前 PR 检查仍在运行，年龄门槛通过前不会合并。
+- [x] 干净 profile 验证：在临时 web profile 中从 Release URL 安装成功，得到 `dsh-gpp@2.0.0`，`dsh --dump-config` 中出现 `id: gpp` / `name: dsh-gpp`。临时 profile 已删除，验证不依赖本地 link。
 
 ## 5. 验收标准（最终）
 
