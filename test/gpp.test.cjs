@@ -189,6 +189,9 @@ app-order: 5
   assert.match(homeHtml, /setAttribute\('inert'/)
   assert.match(homeHtml, /emitGpp\('gpp-open-app'/)
   assert.match(homeHtml, /window\.addEventListener\('click'/)
+  assert.match(homeHtml, /padding: 14px/)
+  assert.match(homeHtml, /border-radius: 30px/)
+  assert.match(homeHtml, /--device-shadow/)
 
   const route = fetchRoutes.get('/api/viewworker/view')
   assert.ok(route, 'view route is registered')

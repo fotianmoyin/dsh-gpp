@@ -3,7 +3,7 @@ gpp-system: home
 app-id: gpp
 app-name: GPP
 app-title: GPP
-app-version: "1.1"
+app-version: "1.2"
 ---
 
 # GPP 主屏
@@ -11,7 +11,7 @@ app-version: "1.1"
 > 系统：GPP（Genuine People Personalities）
 > 界面标题：GPP
 > 本文件是 GPP 系统主屏的界面基线与行为约定，不作为普通应用出现在应用列表中。
-> 文档版本：1.1
+> 文档版本：1.2
 
 ## 1. 系统定位
 
@@ -23,7 +23,8 @@ app-version: "1.1"
 
 ## 2. 主屏界面
 
-- 全屏、响应式、带系统状态栏；深色/浅色外观跟随 `prefers-color-scheme`。
+- 主屏显示在设备化外壳中：页面外部是桌面背景色，主屏本身是统一大圆角、细边框、投影和内边距的设备屏幕；四周保留 `14px` 边距（窄屏 `8px`），不再铺满到标签页边缘。
+- 响应式、带系统状态栏；深色/浅色外观跟随 `prefers-color-scheme`。
 - 顶部显示 GPP 系统标识、日期和时间。
 - 应用页是第一屏。每个应用页显示标题、应用数量和一组应用图标；应用按 `order` 排序，每页最多 8 个，应用多于 8 个时自动生成多页。
 - 最后一屏（概览）显示大号时钟、日期、GPP 品牌卡片和“Genuine People Personalities”副标题；底部显示当前应用数量和“向右滑动查看应用”的提示。
@@ -90,6 +91,10 @@ app-version: "1.1"
     --glass-strong: rgba(255, 255, 255, 0.78);
     --glass-line: rgba(255, 255, 255, 0.68);
     --shadow: 0 20px 50px rgba(38, 58, 98, 0.16);
+    --desk: #d8deea;
+    --desk-2: #e9eef8;
+    --device-border: rgba(255, 255, 255, 0.86);
+    --device-shadow: 0 30px 80px rgba(22, 38, 72, 0.30), 0 0 0 1px rgba(18, 28, 52, 0.10);
     --focus: #5b5bf5;
     --success: #22a06b;
   }
@@ -105,6 +110,10 @@ app-version: "1.1"
       --glass-strong: rgba(19, 29, 62, 0.78);
       --glass-line: rgba(137, 160, 255, 0.18);
       --shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+      --desk: #05070b;
+      --desk-2: #0b0f1a;
+      --device-border: rgba(255, 255, 255, 0.14);
+      --device-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
       --focus: #a5a1ff;
       --success: #54d49c;
     }
@@ -116,20 +125,42 @@ app-version: "1.1"
     margin: 0;
     height: 100vh;
     height: 100dvh;
+    padding: 14px;
     overflow: hidden;
     color: var(--text);
+    background:
+      radial-gradient(circle at 50% 0%, var(--desk-2), transparent 38rem),
+      var(--desk);
+    font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    position: relative;
+  }
+  button { font: inherit; }
+  .gpp {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+    width: min(100%, 980px);
+    height: 100%;
+    min-height: 0;
+    margin: 0 auto;
+    padding: calc(18px + env(safe-area-inset-top)) 20px calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--device-border);
+    border-radius: 30px;
     background:
       radial-gradient(circle at 14% 10%, rgba(120, 151, 255, 0.42), transparent 28rem),
       radial-gradient(circle at 88% 12%, rgba(255, 178, 221, 0.38), transparent 25rem),
       radial-gradient(circle at 50% 92%, rgba(141, 246, 208, 0.28), transparent 30rem),
       linear-gradient(150deg, var(--bg), var(--bg-2));
-    font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    position: relative;
+    box-shadow: var(--device-shadow);
   }
-  body::before {
+  .gpp::before {
     content: "";
-    position: fixed;
+    position: absolute;
     inset: 0;
+    z-index: 0;
     pointer-events: none;
     opacity: 0.34;
     background-image:
@@ -139,21 +170,12 @@ app-version: "1.1"
     mask-image: linear-gradient(to bottom, black, transparent 76%);
     -webkit-mask-image: linear-gradient(to bottom, black, transparent 76%);
   }
-  @media (prefers-color-scheme: dark) {
-    body::before { opacity: 0.12; }
-  }
-  button { font: inherit; }
-  .gpp {
+  .gpp > * {
     position: relative;
     z-index: 1;
-    width: min(100%, 980px);
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    margin: 0 auto;
-    padding: calc(18px + env(safe-area-inset-top)) 20px calc(12px + env(safe-area-inset-bottom));
-    display: flex;
-    flex-direction: column;
+  }
+  @media (prefers-color-scheme: dark) {
+    .gpp::before { opacity: 0.12; }
   }
   .status-bar {
     display: flex;
@@ -501,7 +523,11 @@ app-version: "1.1"
     border: 0;
   }
   @media (max-width: 460px) {
-    .gpp { padding: calc(14px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom)); }
+    body { padding: 8px; }
+    .gpp {
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom));
+      border-radius: 24px;
+    }
     .screen-viewport { margin-top: 12px; }
     .status-date { display: none; }
     .hero { margin-top: 12px; }
@@ -959,5 +985,6 @@ app-version: "1.1"
 
 ## 6. 版本记录
 
+- `2026-12-24` v1.2：加入设备化外壳，主屏使用统一大圆角、细边框、投影和四周桌面边距。
 - `2026-12-24` v1.1：应用页在前、概览在后；新增底部 dock、主屏页面轨道、页面指示器、滑动/方向键切换、`gpp-home-screen` 事件与滑动区域 gesture 捕获；非当前屏幕使用 `inert`/`aria-hidden`，切换时通过 `aria-live` 播报；补充无应用时的单屏空状态、长标题提示、窄屏换行和移动端安全区适配。
 - `2026-12-24` v1.0：初始 GPP 主屏，显示时钟、系统品牌、应用图标网格和启动事件。
