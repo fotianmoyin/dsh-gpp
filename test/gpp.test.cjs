@@ -158,7 +158,7 @@ app-order: 5
   assert.equal(list.apps.find(app => app.id === 'drawing-app').color, '#e26d3c')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').title, 'AI 画板')
   assert.equal(list.apps.find(app => app.id === 'drawing-app').version, '2.4')
-  assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.6')
+  assert.equal(list.apps.find(app => app.id === 'survey-app').version, '1.7')
 
   const home = await callTool('gpp_start', {})
   assert.equal(home.title, 'GPP')
