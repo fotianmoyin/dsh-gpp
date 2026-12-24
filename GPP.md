@@ -1,0 +1,111 @@
+# GPP 设计与迁移计划
+
+> GPP = Genuine People Personalities  
+> 对这个项目来说：**GPP 是系统层，ViewWorker 是界面透传组件，一份应用文档就是一份可执行任务清单。**
+
+## 1. 目标形态
+
+- **GPP** 是基于 AI 的应用系统。
+- 启动 GPP 后，显示类似移动操作系统的主屏：时钟、日期、系统品牌、应用图标网格。
+- 每个 GPP 应用是一份 Markdown 应用文档，也就是一份可执行任务清单；同时可以携带内嵌的可运行界面。
+- GPP 应用以图标形式陈列在主屏上：
+  - 用户点击图标时，主屏发出 `gpp-open-app` 事件，由 AI 用 `gpp_open_app` 打开对应应用；
+  - 用户也可以直接在对话中让 AI 启动应用。
+- ViewWorker 继续作为底层界面透传：渲染 HTML、采集交互、转发命令、在会话中唤醒 Agent。
+
+## 2. 已落地的第一阶段
+
+第一阶段的改动位于本地 `gpp` 分支：
+
+- 新增 GPP 主屏资源 [system/gpp-home.md](system/gpp-home.md)：
+  - 响应式、深色/浅色外观；
+  - 时钟、日期、GPP 品牌和 `Genuine People Personalities` 标语；
+  - 应用图标网格，显示应用图标、标题、颜色；
+  - 点击图标只产生一次 `gpp-open-app` 事件，不在加载时发送事件。
+- 新增三个 GPP 系统工具：
+  - `gpp_start`：发现应用并打开 GPP 主屏；
+  - `gpp_list_apps`：列出当前工作区和内置的 GPP 应用；
+  - `gpp_open_app`：按 ID、名称、标题或文件名打开 GPP 应用，可注入运行数据。
+- 新增运行时技能 `gpp-apps`，覆盖“启动GPP”、启动应用和点击主屏图标后的启动流程。
+- 应用文档开始使用新的元数据：
+  - `gpp-app: true`
+  - `app-icon`
+  - `app-color`
+  - `app-summary`
+  - `app-order`
+  - 旧文档的 `viewworker-app: true` 仍然兼容。
+- 界面桥增加 `window.gpp`，并保留 `window.viewworker` 作为旧页面别名。
+- 右侧 ViewWorker 标签页/打开器的显示名改为 **GPP**，插件描述改为 GPP 系统说明。
+- 插件版本暂时提升到 `2.0.0`。
+
+第一阶段尚未完成的改名：
+
+- 包名仍为 `@local/viewworker`；
+- GitHub 仓库仍为 `dsh-viewworker`；
+- 底层透传工具仍使用 `viewworker_*` 名称；
+- 存储路径仍为 `$DSH_HOME/viewworker`；
+- 旧应用文档中的 ViewWorker 术语、数据路径和运行时标记还没有全部改为 GPP；
+- 插件市场条目仍指向旧的 `dsh-viewworker` 仓库。
+
+## 3. 迁移原则
+
+- **先兼容，再改名**：保留旧接口、旧元数据、旧存储和旧桥名作为别名，避免现有应用和已有答卷失效。
+- **ViewWorker 透传层不消失**：GPP 需要的是系统层和产品层；底层渲染、交互事件、命令投递能力继续复用。
+- **应用文档是任务清单**：本次不为每个应用再建一套重复的任务定义；应用文档本身就是执行依据。
+- **旧视图 ID 不迁移**：视图 ID 属于会话环境；GPP 迁移后重新打开应用即可产生新的视图。
+
+## 4. 后续阶段
+
+### 阶段 2：工具的彻底改名与兼容别名
+
+- 将主工具名改为 `gpp_*`：
+  - `gpp_render`
+  - `gpp_render_app`
+  - `gpp_events`
+  - `gpp_open`
+  - `gpp_close`
+  - `gpp_command`
+- 保留 `viewworker_*` 作为兼容别名，并在工具描述中标记为旧名。
+- 更新 Agent 技能的说明、自动唤醒文字、README 和工具输出文本，让新会话优先看到 GPP 名称。
+- 同步更新 projection guard，让新旧工具名都能写入当前视图/控制/命令投影。
+
+### 阶段 3：存储和状态的 GPP 迁移
+
+- 将存储根目录迁移为 `$DSH_HOME/gpp`，并保留从 `$DSH_HOME/viewworker` 自动迁移/回退的路径。
+- 评估会话投影键的迁移（`viewworker`、`viewworkerControl`、`viewworkerCommand` → GPP 对应键），优先保证当前会话和旧视图可继续打开。
+- 更新应用文档中的 `$DSH_HOME/viewworker/app-data/...` 路径与旧视图说明。
+- 迁移数据时要特别保护已有问卷答卷和绘图基线，不能静默丢数据。
+
+### 阶段 4：项目、包和仓库的改名
+
+拟使用的公开标识：
+
+- GitHub 仓库：`fotianmoyin/dsh-gpp`（由 `dsh-viewworker` 改名；GitHub 会重定向旧地址）
+- npm/包名：`dsh-gpp`（本地开发也可以是 `@local/gpp`）
+- 插件行名：`dsh-gpp`
+- 客户端模块 ID：与包名一致
+
+改名时需要同步：
+
+- `package.json`
+- `cordis.patch.yml`
+- `client.js` 的模块 ID、标签页 ID/kind、存储键和内部显示名
+- 本地 DSH profile 的 bundle 依赖（通过 `plugin_manager` 迁移，不手改 profile 文件）
+- 页面运行时标记/数据标记：建议保留旧标记兼容，新文档使用 GPP 标记
+- 现有应用文档的内嵌 HTML：通过 `window.gpp` 桥和新工具名运行，旧 `window.viewworker` 仍保留兼容
+
+### 阶段 5：发布和插件市场
+
+- 发布新的 GPP 版本 tag 和 release tarball。
+- 将现有插件市场提交（`awesome-dsh-plugin` PR）从 `dsh-viewworker` 更新到 `dsh-gpp`，或在新仓库改名后重新提交。
+- 确保市场条目的描述、条目文件名、仓库 URL 和 `latest/download` 资产名都指向新标识。
+- 发布前用干净 profile 验证从市场/Release 安装，不依赖本地 link。
+
+## 5. 验收标准（最终）
+
+- 用户说“启动GPP”或调用 `gpp_start` 后，能在 DSH 右侧看到 OS 风格主屏。
+- 主屏至少显示调查问卷和绘图两个 GPP 应用；工作区里的其他 GPP 应用也能自动出现。
+- 点击主屏图标能触发启动流程，并看到对应应用；用户也可以用 AI 直接启动任意应用。
+- 包名、仓库名、主要工具名、元数据和文档以 GPP 为主；旧的 `viewworker_*` 名称与旧应用文档仍能通过兼容层工作。
+- 已有应用数据（例如问卷答卷）在迁移后仍可被对应应用读取。
+- 插件市场条目能从新仓库/新版本安装 GPP。
