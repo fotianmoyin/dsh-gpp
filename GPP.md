@@ -38,11 +38,10 @@
 - 右侧 ViewWorker 标签页/打开器的显示名改为 **GPP**，插件描述改为 GPP 系统说明。
 - 插件版本暂时提升到 `2.0.0`。
 
-第一阶段尚未完成的改名：
+当前尚未完成的改名：
 
 - 包名仍为 `@local/viewworker`；
 - GitHub 仓库仍为 `dsh-viewworker`；
-- 底层透传工具仍使用 `viewworker_*` 名称；
 - 存储路径仍为 `$DSH_HOME/viewworker`；
 - 旧应用文档中的 ViewWorker 术语、数据路径和运行时标记还没有全部改为 GPP；
 - 插件市场条目仍指向旧的 `dsh-viewworker` 仓库。
@@ -56,18 +55,19 @@
 
 ## 4. 后续阶段
 
-### 阶段 2：工具的彻底改名与兼容别名
+### 阶段 2：工具的彻底改名与兼容别名（已完成）
 
-- 将主工具名改为 `gpp_*`：
+- 主工具名已改为 `gpp_*`：
   - `gpp_render`
   - `gpp_render_app`
   - `gpp_events`
   - `gpp_open`
   - `gpp_close`
   - `gpp_command`
-- 保留 `viewworker_*` 作为兼容别名，并在工具描述中标记为旧名。
-- 更新 Agent 技能的说明、自动唤醒文字、README 和工具输出文本，让新会话优先看到 GPP 名称。
-- 同步更新 projection guard，让新旧工具名都能写入当前视图/控制/命令投影。
+- `viewworker_*` 保留为兼容别名，并在工具描述中标记为旧名。
+- Agent 技能、自动唤醒文字、README 和工具输出文本已同步为 GPP 名称。
+- projection guard 已同时接受新旧工具名，当前视图/控制/命令投影均可正常工作。
+- 新增可重复运行的测试入口：`node test/gpp.test.cjs`。
 
 ### 阶段 3：存储和状态的 GPP 迁移
 

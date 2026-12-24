@@ -20,7 +20,7 @@ app-order: 100
 
 ## 0. 快速启动
 
-- 启动或执行本应用时，使用 `viewworker_render_app` 读取本文档末尾内嵌的可运行基线 HTML；不要重新生成或手工复制整份 HTML 到工具参数中。
+- 启动或执行本应用时，使用 `gpp_render_app` 读取本文档末尾内嵌的可运行基线 HTML；不要重新生成或手工复制整份 HTML 到工具参数中。
 - 如果界面需要运行数据，在基线的 `/*__VIEWWORKER_DATA_START__:key*/默认值/*__VIEWWORKER_DATA_END__:key*/` 块中声明，并在启动时通过 `replacements` 注入；不注入时使用默认值。
 
 ## 1. 应用目标
@@ -61,7 +61,7 @@ app-order: 100
 
 ## 附录 B：可运行基线（HTML）
 
-本节内嵌可运行基线。启动时由 `viewworker_render_app` 直接读取；需求变更时同步更新本节。
+本节内嵌可运行基线。启动时由 `gpp_render_app` 直接读取；需求变更时同步更新本节。
 
 <!-- viewworker-runtime-html:start -->
 ```html

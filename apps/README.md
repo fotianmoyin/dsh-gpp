@@ -9,8 +9,8 @@
 - 文档以中文书写，描述应用目标、当前基线、界面结构、操作与行为、ViewWorker 数据契约、验收标准、实现参考和版本记录。
 - 应用文档开头必须有 YAML 元数据块，供 GPP 识别并在主屏上展示：gpp-app: true、app-id、app-name、app-title、app-version、app-icon、app-color、app-summary、app-order；格式见 [_template.md](_template.md)。旧文档的 viewworker-app: true 仍会被识别为旧版兼容标记。YAML 之后的中文元数据块继续保留，两处内容保持一致。
 - 文档是应用的持久定义，也是执行应用的依据；每次执行时按文档启动或更新界面，并响应用户的界面操作。
-- 文档末尾必须内嵌可运行基线 HTML，供 `viewworker_render_app` 直接读取。使用 `<!-- viewworker-runtime-html:start -->` 和 `<!-- viewworker-runtime-html:end -->` 包住一个 `html` 代码块；正文需求是权威描述，嵌入的 HTML 是保存时的可运行实现，两者必须保持一致。
-- 需要由 agent 注入的运行数据，在基线 HTML 中用 `/*__VIEWWORKER_DATA_START__:key*/默认值/*__VIEWWORKER_DATA_END__:key*/` 标记。启动时通过 `viewworker_render_app` 的 `replacements` 按 key 替换；没有传入的 key 保留默认值。
+- 文档末尾必须内嵌可运行基线 HTML，供 `gpp_render_app` 直接读取。使用 `<!-- viewworker-runtime-html:start -->` 和 `<!-- viewworker-runtime-html:end -->` 包住一个 `html` 代码块；正文需求是权威描述，嵌入的 HTML 是保存时的可运行实现，两者必须保持一致。
+- 需要由 agent 注入的运行数据，在基线 HTML 中用 `/*__VIEWWORKER_DATA_START__:key*/默认值/*__VIEWWORKER_DATA_END__:key*/` 标记。启动时通过 `gpp_render_app` 的 `replacements` 按 key 替换；没有传入的 key 保留默认值。
 - 执行过程中产生的新画面或新状态，只有在用户明确要求“保存/更新应用”时才写回对应文档，作为新的基线；否则视为本次运行中的临时变化。保存时需要同步更新正文需求、内嵌基线 HTML 和版本号。
 - 文档中的“基线视图”只是保存时的 ViewWorker 参考实现。为了保证可重建，关键数据（尺寸、颜色、路径点等）应写进文档本身。
 - 文档中记录的 ViewWorker 视图 ID 是“打开应用”时的界面入口；它只对生成它的会话和环境有效，不随文档迁移。它也不替代数据持久化，运行数据仍以应用数据目录为准。
@@ -23,8 +23,8 @@
 1. 用 `gpp_list_apps` 获取当前工作区和内置的 GPP 应用列表；必要时在当前工作区找到并读取对应的应用文档。每个应用文档就是一份可执行任务清单。先按应用名/标题/文件名匹配，再核对 YAML 元数据，不要通读所有 Markdown 文件。
 2. 读取文档的“快速启动”、正文需求和运行数据。需要注入的数据按文档第 0 节映射成 `replacements`；没有数据时使用基线默认值。
 3. 调用 `gpp_open_app`，传入应用名、标题、ID 或文件名，以及 `replacements`。不要重新生成、改写或手工复制整份 HTML；该工具会从文档内嵌块读取 HTML 并在保留基线结构的前提下注入数据。
-4. 如果文档没有可运行基线，才按需求文档编写界面 HTML，并调用 `viewworker_render` 生成界面。
-5. 通过 ViewWorker 自动捕获用户在界面上的所有交互；需要完整轨迹时调用 `viewworker_events`。
+4. 如果文档没有可运行基线，才按需求文档编写界面 HTML，并调用 `gpp_render` 生成界面。
+5. 通过 ViewWorker 自动捕获用户在界面上的所有交互；需要完整轨迹时调用 `gpp_events`。
 6. 按文档的“操作与行为”和用户的文字要求处理交互，并通过 ViewWorker 展示结果；需要时按文档的数据契约保存数据。如果只需要更新运行数据，使用同一个 `view_id` 再次调用 `gpp_open_app`，不要重新生成 HTML。
 7. 如果用户明确要求把本次执行结果保存为新版本，更新对应文档、内嵌基线 HTML 并递增版本号。
 
@@ -32,9 +32,9 @@
 
 ## 打开与关闭应用
 
-- “打开应用 <名称>”优先使用文档中记录的、属于当前会话的 ViewWorker 视图 ID，调用 `viewworker_open` 显示已有界面；它不重新渲染页面，也不重置页面内的临时状态。若文档没有记录可用的视图 ID，或该视图已不存在/不属于当前会话，则先按“执行应用”的流程生成并记录。
+- “打开应用 <名称>”优先使用文档中记录的、属于当前会话的 ViewWorker 视图 ID，调用 `gpp_open` 显示已有界面；它不重新渲染页面，也不重置页面内的临时状态。若文档没有记录可用的视图 ID，或该视图已不存在/不属于当前会话，则先按“执行应用”的流程生成并记录。
 - “启动/执行/运行应用 <名称>”按上面的执行方式，从需求文档、内嵌基线和持久化数据启动或更新界面。
-- “关闭应用”调用 `viewworker_close`。关闭只关闭 ViewWorker 界面标签页，不删除需求文档、界面 HTML、交互记录或应用数据；需要时可以再次打开。
+- “关闭应用”调用 `gpp_close`。关闭只关闭 ViewWorker 界面标签页，不删除需求文档、界面 HTML、交互记录或应用数据；需要时可以再次打开。
 - 切换到另一应用的视图会替换 ViewWorker 标签页的内容；原页面中尚未保存的临时状态会丢失，但已经写入应用数据目录的内容不受影响。
 
 ## 分享与启动
@@ -42,9 +42,9 @@
 把一个应用分享给另一位使用 DSH + ViewWorker 的用户时：
 
 1. 发送对应的应用需求文档文件，例如 `apps/survey-app.md` 或 `apps/drawing-app.md`。文档开头的 YAML 元数据包含 `viewworker-app: true`，这是 agent 识别应用的标记；接收方可以把它放到自己的任意 DSH 工作区，不需要固定的子目录。
-2. 对方需要在自己的 DSH profile 中安装并启用带 `viewworker_render_app` 的 ViewWorker 插件。如果对方只有旧版插件，只能退回到“重新生成 HTML”的旧流程，启动会明显更慢；应把新版插件包一并提供给他。插件只需要安装或更新一次。
+2. 对方需要在自己的 DSH profile 中安装并启用带 `gpp_render_app` 的 ViewWorker 插件。如果对方只有旧版插件，只能退回到“重新生成 HTML”的旧流程，启动会明显更慢；应把新版插件包一并提供给他。插件只需要安装或更新一次。
 3. 对方把文档放进工作区后，直接说“启动<应用名>应用”，例如“启动调查问卷应用”或“启动绘图应用”。
-4. 安装了新插件的 agent 会通过插件提供的 `viewworker-apps` 技能，在当前工作区查找带 `viewworker-app: true` 元数据的文档，并按 `app-name`、`app-title`、文件名和一级标题匹配应用名。它读取需求与运行数据后，会调用 `viewworker_render_app` 直接加载文档内嵌的可运行基线，而不是现场生成整页 HTML。因此启动速度主要取决于文件读取和少量数据注入，不再取决于模型重新输出界面代码。
+4. 安装了新插件的 agent 会通过插件提供的 `viewworker-apps` 技能，在当前工作区查找带 `viewworker-app: true` 元数据的文档，并按 `app-name`、`app-title`、文件名和一级标题匹配应用名。它读取需求与运行数据后，会调用 `gpp_render_app` 直接加载文档内嵌的可运行基线，而不是现场生成整页 HTML。因此启动速度主要取决于文件读取和少量数据注入，不再取决于模型重新输出界面代码。
 5. 文档里的 ViewWorker 视图 ID、交互记录和运行数据都属于原环境，不会自动随之迁移。对方会得到自己的新视图 ID；不要让对方直接使用你文档里的旧视图 ID。
 6. 如果需要同时分享当前画面或已有数据，可以另外附带运行数据目录 `$DSH_HOME/viewworker/app-data/<应用ID>/`。分享前先确认数据中没有不应外传的内容；应用的可重建定义（包括内嵌可运行基线）仍以需求文档为准。
 

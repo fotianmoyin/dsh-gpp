@@ -4,6 +4,9 @@
   "description": "GPP (Genuine People Personalities) is an AI-based application system: start an OS-style home screen, launch app task-list documents from icons or chat, and capture interactions through the ViewWorker interface transport.",
   "license": "MIT",
   "author": "fotianmoyin",
+  "scripts": {
+    "test": "node test/gpp.test.cjs"
+  },
   "homepage": "https://github.com/fotianmoyin/dsh-viewworker#readme",
   "repository": {
     "type": "git",

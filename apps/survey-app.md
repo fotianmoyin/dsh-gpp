@@ -22,11 +22,11 @@ app-order: 10
 
 ## 0. 快速启动
 
-- 启动或执行本应用时，使用 `gpp_open_app`（app 传应用名、标题、ID 或文件名）读取本文档末尾内嵌的可运行基线 HTML；底层的 `viewworker_render_app` 仍可使用。不要重新生成或手工复制整份 HTML 到工具参数中。
+- 启动或执行本应用时，使用 `gpp_open_app`（app 传应用名、标题、ID 或文件名）读取本文档末尾内嵌的可运行基线 HTML；底层的 `gpp_render_app` 仍可使用。不要重新生成或手工复制整份 HTML 到工具参数中。
 - 启动数据通过 `replacements` 注入：`responses` 是 `$DSH_HOME/viewworker/app-data/survey-app/responses/` 下全部合法答卷对象组成的数组；`flash` 是首页提示对象（例如 `{ "kind": "success", "text": "..." }`）或 `null`。
 - 不提供 `replacements` 时，基线默认使用 `responses: []` 和 `flash: null`。提交答卷后需要重新渲染首页时，使用同一个 `view_id` 再次调用 `gpp_open_app`，并传入包含新答卷的 `responses` 与提示 `flash`。
 - 普通输入、点击、焦点和滚动仍按第 5.6 节处理，不得触发重绘。
-- 用户可以在聊天中要求操作界面。Agent 用 `viewworker_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.viewworker.onCommand`（`window.gpp` 是其别名）处理，并以 `viewworker-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
+- 用户可以在聊天中要求操作界面。Agent 用 `gpp_command` 向当前实时视图发送第 5.7 节约定的结构化命令；基线通过 `window.viewworker.onCommand`（`window.gpp` 是其别名）处理，并以 `viewworker-command-result` 事件回执。聊天操作不重绘页面，也不丢失当前草稿。
 
 ## 1. 应用目标
 
@@ -192,7 +192,7 @@ app-order: 10
 
 ### 5.7 聊天操作
 
-- 用户可以在聊天中要求操作当前问卷页面（例如“选2”“下一题”“提交”）。Agent 把自然语言意图转换为下面的结构化命令，用 `viewworker_command` 发送给当前视图，不重绘页面。
+- 用户可以在聊天中要求操作当前问卷页面（例如“选2”“下一题”“提交”）。Agent 把自然语言意图转换为下面的结构化命令，用 `gpp_command` 发送给当前视图，不重绘页面。
 - 页面启动时通过 `window.viewworker.onCommand(runAgentCommand)` 注册命令处理器。命令复用与手动点击相同的状态和校验逻辑，不绕过必答校验、提交确认或 `survey-submit` 校验。
 - 每条命令产生一条自定义事件 `viewworker-command-result`：`data.commandId` 标识命令，`data.ok` 表示页面是否接受，`data.error` 是中文拒绝原因，`data.result` 含 `message`、`answer` 或 `state`。`data.result.state` 汇总当前 `view`、`phase`、`index`、`questionId`、`answered`、`total`、`submitted`。
 
@@ -271,7 +271,7 @@ app-order: 10
 - 页面主动发送的唯一应用级事件是 `survey-submit`，其数据为第 6.2 节定义的完整答卷对象。
 - `survey-submit` 必须仅在提交确认页经最后一次校验通过后发送一次；有未作答题时不得发送。
 - ViewWorker 自动捕获页面上的 `click`、`input`、`change`、`focus`、`submit`、`scroll`、`gesture`、`custom` 等交互。`survey-submit` 在 ViewWorker 中表现为 `custom` 事件。
-- Agent 可以通过 `viewworker_events` 读取 `survey-submit` 的完整数据；提交数据只在输入、焦点等普通交互之后发送。
+- Agent 可以通过 `gpp_events` 读取 `survey-submit` 的完整数据；提交数据只在输入、焦点等普通交互之后发送。
 - Agent 收到普通交互事件时不得重建页面；只有收到合法 `survey-submit` 并完成保存后，才重新渲染为首页。
 - 页面启动时注册 `window.viewworker.onCommand(runAgentCommand)`，接受第 5.7 节的聊天命令；每条命令通过自定义事件 `viewworker-command-result` 回执，不改变页面的持久化数据格式。
 - 页面不能使用 `localStorage`、`sessionStorage`、Cookies、`alert`/`confirm`、下载或顶层导航；均不依赖它们。
@@ -303,18 +303,18 @@ app-order: 10
 - 应用文档位置：`apps/survey-app.md`。
 - 数据存储约定来自 `apps/README.md`：运行数据存放在 `$DSH_HOME/viewworker/app-data/<应用ID>/` 下。
 - 重新执行时，应优先使用本文件第 11 节内嵌的可运行基线和当前数据目录，而不是依赖某个旧的视图 HTML 快照或重新生成页面。
-- 2026-12-23 的 v1.3 为同一视图加入聊天命令处理器；已打开的旧页面需用更新后的文档经 `viewworker_render_app` 重新渲染，才能接受 `viewworker_command`。
+- 2026-12-23 的 v1.3 为同一视图加入聊天命令处理器；已打开的旧页面需用更新后的文档经 `gpp_render_app` 重新渲染，才能接受 `gpp_command`。
 
 ## 10. 版本记录
 
 - `2026-12-23` v1.0：首次保存调查问卷应用。包含 10 题客户满意度问卷、跳题与乱序作答、提交前全量校验、JSON 答卷存储、已作答答卷查看和开始新答卷。
 - `2026-12-23` v1.1：答题流程改为每页只显示一个题目；保留跳过和上一题；在最后一题后进入补答流程，所有未答题补答完成后才进入独立的提交确认页；提交确认页汇总全部答案并执行最终提交。数据格式不变。
-- `2026-12-23` v1.2：在文档末尾内嵌可运行基线 HTML 和运行数据注入标记，启动和常规重绘可直接由 `viewworker_render_app` 读取，不再需要重新生成整页 HTML。界面需求与数据格式不变。
+- `2026-12-23` v1.2：在文档末尾内嵌可运行基线 HTML 和运行数据注入标记，启动和常规重绘可直接由 `gpp_render_app` 读取，不再需要重新生成整页 HTML。界面需求与数据格式不变。
 - `2026-12-23` v1.3：加入聊天操作。基线注册 `window.viewworker.onCommand`，支持开始答卷、选择答案、上一题/下一题、提交、返回修改、返回首页和查看答卷等结构化命令，并用 `viewworker-command-result` 回执；手动点击与聊天操作共用同一份状态和校验。数据格式不变。
 
 ## 11. 可运行基线（HTML）
 
-- 本节的 HTML 是保存时的可运行界面基线。启动或重绘时由 `viewworker_render_app` 直接读取，不需要重新生成。
+- 本节的 HTML 是保存时的可运行界面基线。启动或重绘时由 `gpp_render_app` 直接读取，不需要重新生成。
 - 启动数据按第 0 节注入 `responses` 和 `flash`；其余界面与行为以正文需求为准。
 - 如果界面需求发生变更，应同步更新本节基线，避免需求与可运行实现不一致。
 
