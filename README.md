@@ -2,9 +2,21 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-> GPP is the user-facing application system of this project, with an interface-transport layer that renders views and carries interactions.
+> Break the application apart. Give it to AI.
 
-GPP is an AI-based application system. It presents an OS-style home screen in the right sidebar's **GPP** view: GPP apps are shown as icons, and users can start an app by clicking its icon or by asking the agent. Every GPP app is an executable task-list document (a Markdown application document with a runnable baseline and, when needed, persistent runtime data). The GPP home also shows a clock, system branding, the current app count, a bottom dock, and horizontally swipeable overview and app screens with page indicators.
+GPP takes its name from *The Hitchhiker's Guide to the Galaxy*, where the Sirius Cybernetics Corporation installs "Genuine People Personalities" in its machines. I was captivated by that idea: a machine need not be a cold tool waiting for instructions; it could be more like a person who understands what you want to accomplish and works alongside you to get it done.
+
+Most applications today are still closed black boxes, with AI bolted on as a feature: it answers at a fixed entry point, while the rest of the flow is decided by pre-written code. How do we make AI a genuine part of an application and create applications that are truly intelligent? My answer is: **break the application apart and integrate it into AI.**
+
+In GPP, an application is no longer a black box fixed in code. I describe it as an executable task list written in text and hand that list to AI. This is like giving a piece of work to a person: they understand the goal, use their own intelligence, call on the tools at hand, and communicate with the user through interfaces, text, or voice until the application process described in the list is complete. AI can take part in every screen and every operation. There is no need to build a separate set of interfaces for AI to operate the application. Because the whole process is carried out by AI in real time, it always knows which step is underway, what the interface is showing, and what the user has just done.
+
+So when you look at an interface and are unsure what to do, just ask AI. It can answer at any moment, demonstrate the next step, perform the action for you, or listen to your spoken answer and carry the task through automatically. It is like talking with a person: they can show you information as a drawing (an interface) and they can also simply listen to your thoughts.
+
+That is GPP: not putting AI inside an application, but handing the application to AI.
+
+## Overview
+
+As an implementation of this idea, GPP is an AI-based application system. It presents an OS-style home screen in the right sidebar's **GPP** view: GPP apps are shown as icons, and users can start an app by clicking its icon or by asking the agent. Every GPP app is an executable task-list document (a Markdown application document with a runnable baseline and, when needed, persistent runtime data). The GPP home also shows a clock, system branding, the current app count, a bottom dock, and horizontally swipeable overview and app screens with page indicators.
 
 The interface-transport layer renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `gpp_events`.
 
