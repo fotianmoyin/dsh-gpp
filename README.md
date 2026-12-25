@@ -20,6 +20,22 @@ As an implementation of this idea, GPP is an AI-based application system. It pre
 
 The interface-transport layer renders the interface and transports interactions for GPP. The current interface of a session is shown in the right sidebar. The agent can open a stored interface or close that tab with dedicated tools. The opener above the composer keeps the current interface reachable after the tab is closed. Clicks, typing, changes, focus, form submissions, scrolling, pointer drags, and events emitted by the page itself are recorded, and every captured interaction is delivered back automatically; when the agent is idle, that starts a GPP notice turn. Pointer drags on canvas, SVG, and marked surfaces carry target-local coordinates and a sampled path, so the agent can interpret visual selections and sketches. The same events remain readable on demand through `gpp_events`.
 
+## Screenshots
+
+These screenshots are rendered from the bundled GPP application documents. In use, they appear in the GPP tab in the right sidebar of DSH.
+
+| GPP home · Overview | GPP home · Apps |
+| :---: | :---: |
+| <img src="docs/screenshots/gpp-overview.png" width="320" alt="GPP home overview with clock, GPP brand card, and app count"> | <img src="docs/screenshots/gpp-home.png" width="320" alt="GPP home app page with Survey and AI Canvas icons and a bottom dock"> |
+
+| Survey · Templates | Survey · One question at a time |
+| :---: | :---: |
+| <img src="docs/screenshots/survey-app.png" width="320" alt="Survey app template list"> | <img src="docs/screenshots/survey-question.png" width="320" alt="Survey app question screen"> |
+
+| AI Canvas · Artwork home | AI Canvas · Canvas |
+| :---: | :---: |
+| <img src="docs/screenshots/drawing-app.png" width="320" alt="AI Canvas home with the current canvas and saved artwork gallery"> | <img src="docs/screenshots/drawing-canvas.png" width="320" alt="AI Canvas with an AI-drawn landscape, status bar, and annotation tools"> |
+
 ## Installation
 
 GPP ships as a DSH plugin bundle containing the GPP system layer and its interface transport. Install it with the DSH plugin manager from the latest release tarball:

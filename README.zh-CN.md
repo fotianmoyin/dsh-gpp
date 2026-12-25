@@ -20,6 +20,22 @@ GPP 的名字来自《银河系漫游指南》：天狼星控制公司（Sirius 
 
 界面透传层为 GPP 渲染界面并传输交互。会话的当前界面显示在右侧栏中。Agent 可以使用专用工具打开已存储的界面或关闭该标签页。标签页关闭后，输入框上方的界面打开器仍可重新打开当前界面。点击、输入、变更、焦点、表单提交、滚动、指针拖动以及页面自身发出的事件都会被记录，每个捕获到的交互都会自动回传给 Agent；当 Agent 空闲时，这会开启一个新的 GPP 通知回合。在 canvas、SVG 和带标记表面上的指针拖动会携带目标本地坐标和采样路径，因此 Agent 可以解释视觉选择和草图。这些事件也可以随时通过 `gpp_events` 读取。
 
+## 界面预览
+
+以下截图由当前内置的 GPP 应用文档渲染；实际使用时，这些界面位于 DSH 右侧栏的 GPP 标签页中。
+
+| GPP 主屏 · 概览 | GPP 主屏 · 应用 |
+| :---: | :---: |
+| <img src="docs/screenshots/gpp-overview.png" width="320" alt="GPP 主屏概览：时钟、GPP 品牌卡片和应用数量"> | <img src="docs/screenshots/gpp-home.png" width="320" alt="GPP 主屏应用页：调查问卷和 AI 画板图标及底部 dock"> |
+
+| 调查问卷 · 模板列表 | 调查问卷 · 逐题作答 |
+| :---: | :---: |
+| <img src="docs/screenshots/survey-app.png" width="320" alt="调查问卷应用的模板列表"> | <img src="docs/screenshots/survey-question.png" width="320" alt="调查问卷应用的逐题作答界面"> |
+
+| AI 画板 · 画作首页 | AI 画板 · 画布 |
+| :---: | :---: |
+| <img src="docs/screenshots/drawing-app.png" width="320" alt="AI 画板首页：当前画布与已保存的画作"> | <img src="docs/screenshots/drawing-canvas.png" width="320" alt="AI 画板画布：AI 绘制的风景画、状态栏和标记工具"> |
+
 ## 安装
 
 GPP 以 DSH 插件 bundle 的形式发布，包含 GPP 系统层和界面透传层。通过 DSH 插件管理器从最新 Release 的 tarball 安装：

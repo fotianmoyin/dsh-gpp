@@ -37,6 +37,7 @@
     "README.md",
     "README.zh-CN.md",
     "icon.svg",
+    "docs/screenshots/*.png",
     "apps/*.md",
     "system/*.md"
   ],
