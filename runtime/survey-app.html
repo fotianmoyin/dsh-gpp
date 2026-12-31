@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问卷中心</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --card: #ffffff;
+    --text: #17212b;
+    --muted: #5d6a78;
+    --border: #dbe2ec;
+    --accent: #2f6fed;
+    --accent-soft: rgba(47, 111, 237, 0.10);
+    --success: #1f8a5b;
+    --success-soft: rgba(31, 138, 91, 0.12);
+    --danger: #d13b3f;
+    --danger-soft: rgba(209, 59, 63, 0.10);
+    --warning: #946200;
+    --warning-soft: rgba(148, 98, 0, 0.10);
+    --shadow: 0 12px 30px rgba(29, 45, 74, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #232324;
+      --card: #161b22;
+      --text: #e6edf3;
+      --muted: #9aa7b5;
+      --border: #2b3440;
+      --accent: #79a8ff;
+      --accent-soft: rgba(121, 168, 255, 0.12);
+      --success: #65d19a;
+      --success-soft: rgba(101, 209, 154, 0.12);
+      --danger: #ff7b7f;
+      --danger-soft: rgba(255, 123, 127, 0.12);
+      --warning: #e6b450;
+      --warning-soft: rgba(230, 180, 80, 0.12);
+      --shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    padding: 18px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  button, input, textarea { font: inherit; }
+  button:disabled, input:disabled, textarea:disabled { opacity: 0.55; cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, .option:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .app {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .sheet {
+    padding: 22px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+  }
+  h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  .view { margin-top: 0; }
+  .flash {
+    margin-bottom: 14px;
+    padding: 11px 13px;
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .flash.success { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+  .flash.warning { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
+  .flash.error { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+  .home-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bg);
+  }
+  .home-hero p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .survey-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+  }
+  .survey-card {
+    --survey-color: var(--accent);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--survey-color);
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .survey-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .survey-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--survey-color);
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+  }
+  .survey-card-title { margin: 2px 0 0; font-size: 16px; }
+  .survey-card-description { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .survey-card-foot {
+    margin-top: auto;
+    padding-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .survey-card-count { color: var(--muted); font-size: 12px; }
+  .survey-card .primary { padding: 7px 11px; font-size: 12px; }
+  .section-heading {
+    margin-top: 24px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .section-heading h2 { font-size: 17px; }
+  .section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .primary, .secondary, .ghost, .danger {
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 8px 13px;
+    cursor: pointer;
+    line-height: 1.35;
+  }
+  .primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+  .primary:hover:not(:disabled) { filter: brightness(0.94); }
+  .secondary { border-color: var(--border); background: var(--card); color: var(--text); }
+  .secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .ghost { border-color: transparent; background: transparent; color: var(--accent); padding-left: 0; }
+  .ghost:hover:not(:disabled) { text-decoration: underline; }
+  .danger { border-color: var(--danger); background: var(--danger); color: #fff; }
+  .danger:hover:not(:disabled) { filter: brightness(0.94); }
+  .empty {
+    margin-top: 14px;
+    padding: 26px 18px;
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    background: var(--bg);
+    color: var(--muted);
+    text-align: center;
+  }
+  .empty p { margin: 0; }
+  .empty-title { color: var(--text); font-weight: 600; margin-bottom: 5px !important; }
+  .response-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .response-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .response-main { min-width: 0; }
+  .response-title { font-weight: 600; }
+  .response-meta { margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .mono { font-family: "Cascadia Mono", "Consolas", "Segoe UI Mono", monospace; font-size: 0.95em; }
+  .survey-context { margin: 0 0 14px; }
+  .survey-context h2 { font-size: 19px; }
+  .survey-context p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+  .survey-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .survey-progress { min-width: 180px; flex: 1 1 220px; }
+  .survey-progress > span { display: block; color: var(--muted); font-size: 12px; text-align: right; }
+  .progress-track {
+    height: 7px;
+    margin-top: 5px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .progress-fill { height: 100%; width: 0; background: var(--accent); transition: width 160ms ease; }
+  .survey-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+  .question {
+    margin: 0 0 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+  }
+  .question.missing { border-color: var(--danger); }
+  .question:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
+  .qmeta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+  .qnum {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .qtype { color: var(--muted); }
+  .qrequired { color: var(--muted); }
+  .qstatus { margin-left: auto; color: var(--muted); }
+  .qstatus.done { color: var(--success); }
+  .qfield { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .qtitle { display: block; width: 100%; margin: 10px 0 0; padding: 0; color: var(--text); font-weight: 600; }
+  .req { color: var(--danger); }
+  .options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .option {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    cursor: pointer;
+    user-select: none;
+  }
+  .option:hover { border-color: var(--accent); }
+  .option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .option input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .qhint { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 104px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    resize: vertical;
+  }
+  .validation {
+    margin: 14px 0;
+    padding: 12px 14px;
+    border: 1px solid var(--danger);
+    border-radius: 12px;
+    background: var(--danger-soft);
+  }
+  .pending {
+    margin: 14px 0;
+    padding: 12px 14px;
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .survey-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .actions-hint { color: var(--muted); font-size: 12px; }
+  .detail-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px 14px; }
+  .detail-head .ghost { flex: none; }
+  .detail-head h2 { flex: 1 1 100%; margin-top: 8px; }
+  .detail-meta { flex: 1 1 100%; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .detail-answers { margin-top: 14px; }
+  .answer-row { padding: 13px 0; border-bottom: 1px solid var(--border); }
+  .answer-row:last-child { border-bottom: 0; }
+  .answer-q { font-weight: 600; }
+  .answer-value { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(9, 15, 26, 0.48);
+  }
+  .modal {
+    width: min(380px, 100%);
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+  .modal p { margin: 8px 0 0; color: var(--muted); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  @media (max-width: 620px) {
+    body { padding: 10px; }
+    .sheet { padding: 16px; border-radius: 14px; }
+    .survey-progress { flex-basis: 100%; }
+    .survey-progress > span { text-align: left; }
+    .home-hero { align-items: flex-start; }
+    .response-item { align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <section id="homeView" class="view">
+    <div id="flash" class="flash" role="status" hidden></div>
+    <div class="home-hero">
+      <div>
+        <h2>选择一份调查</h2>
+        <p>从下方选择主题开始填写，已提交的答卷会保存在“已作答问卷”。</p>
+      </div>
+    </div>
+    <div id="surveyGrid" class="survey-grid" role="list" aria-label="调查模板"></div>
+    <div class="section-heading">
+      <div>
+        <h2>已作答问卷</h2>
+        <p>查看已保存的答卷，或继续开始新的调查。</p>
+      </div>
+    </div>
+    <div id="emptyState" class="empty">
+      <p class="empty-title">还没有已作答的问卷</p>
+      <p>从上方选择一份调查，填写完所有题目后提交。</p>
+    </div>
+    <div id="responseList" class="response-list" role="list" aria-label="已保存的答卷"></div>
+  </section>
+
+  <section id="surveyView" class="view sheet" hidden>
+    <div class="survey-context">
+      <h2 id="surveyName"></h2>
+      <p id="surveyDescription"></p>
+    </div>
+    <div class="survey-top">
+      <button id="surveyBackButton" class="ghost" type="button">← 返回首页</button>
+      <div class="survey-progress">
+        <span id="progressText">第 1 / 10 题 · 已答 0 / 10</span>
+        <div class="progress-track" aria-hidden="true"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+    </div>
+    <p class="survey-note">每页只显示一个题目；可以点击“跳过”暂不作答，最后必须补答全部未作答题后才能进入提交页面。</p>
+    <div id="phaseNotice" class="pending" role="status" hidden></div>
+    <form id="surveyForm" novalidate>
+      <div id="questionHost"></div>
+      <div class="survey-actions">
+        <button id="prevButton" class="ghost" type="button" hidden>← 上一题</button>
+        <button id="nextButton" class="primary" type="button">下一题</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="reviewView" class="view sheet" hidden>
+    <div class="detail-head">
+      <button id="reviewBackButton" class="ghost" type="button">← 返回修改</button>
+      <h2>提交问卷</h2>
+      <div id="reviewMeta" class="detail-meta"></div>
+    </div>
+    <div id="reviewAnswers" class="detail-answers"></div>
+    <div id="reviewError" class="validation" role="alert" hidden></div>
+    <div id="submitPending" class="pending" role="status" hidden>答卷已提交，正在保存。保存完成后界面会自动刷新。</div>
+    <div class="survey-actions">
+      <button id="submitButton" class="primary" type="button">提交问卷</button>
+      <button id="editButton" class="secondary" type="button">返回修改</button>
+    </div>
+  </section>
+
+  <section id="detailView" class="view sheet" hidden>
+    <div class="detail-head">
+      <button id="detailBackButton" class="ghost" type="button">← 返回已作答问卷</button>
+      <h2>答卷详情</h2>
+      <div id="detailMeta" class="detail-meta"></div>
+    </div>
+    <div id="detailAnswers" class="detail-answers"></div>
+  </section>
+</main>
+
+<div id="leaveModal" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+    <h2 id="leaveTitle">放弃当前答卷？</h2>
+    <p>当前答卷尚未提交，返回首页会丢失已填写的内容。</p>
+    <div class="modal-actions">
+      <button id="leaveCancelButton" class="secondary" type="button">继续作答</button>
+      <button id="leaveConfirmButton" class="danger" type="button">放弃并返回首页</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    // APP_DATA_START
+    var INITIAL_RESPONSES = /*__GPP_DATA_START__:responses*/[]/*__GPP_DATA_END__:responses*/;
+    var INITIAL_FLASH = /*__GPP_DATA_START__:flash*/null/*__GPP_DATA_END__:flash*/;
+    var INITIAL_PAGE = /*__GPP_DATA_START__:initialPage*/'home'/*__GPP_DATA_END__:initialPage*/;
+    var INITIAL_SURVEY_ID = /*__GPP_DATA_START__:surveyId*/''/*__GPP_DATA_END__:surveyId*/;
+    var INITIAL_INDEX = /*__GPP_DATA_START__:index*/0/*__GPP_DATA_END__:index*/;
+    var INITIAL_PHASE = /*__GPP_DATA_START__:phase*/'answer'/*__GPP_DATA_END__:phase*/;
+    var INITIAL_ANSWERS = /*__GPP_DATA_START__:answers*/null/*__GPP_DATA_END__:answers*/;
+    var INITIAL_RESPONSE_ID = /*__GPP_DATA_START__:responseId*/null/*__GPP_DATA_END__:responseId*/;
+    // APP_DATA_END
+
+    var appId = 'survey-app';
+
+    var SURVEYS = [
+      {
+        id: 'customer-satisfaction',
+        version: 1,
+        title: '客户满意度调查',
+        description: '10 道题，了解使用情况、总体满意度和继续使用意愿。',
+        icon: '📊',
+        color: '#2f6fed',
+        questions: [
+          { id: 'q1', title: '您使用本产品/服务的时间', type: 'single', options: ['少于1个月', '1-6个月', '6-12个月', '1年以上'] },
+          { id: 'q2', title: '您使用本产品/服务的频率', type: 'single', options: ['每天', '每周数次', '每月数次', '很少使用'] },
+          { id: 'q3', title: '您对产品/服务的总体满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '总体满意度' },
+          { id: 'q4', title: '您对产品质量的评价', type: 'rating', min: 1, max: 5, hint: '1 = 非常差，5 = 非常好' },
+          { id: 'q5', title: '您对客户服务/支持的评价', type: 'rating', min: 1, max: 5, hint: '1 = 非常差，5 = 非常好' },
+          { id: 'q6', title: '您最满意的方面（可多选）', type: 'multi', options: ['功能', '价格', '易用性', '性能', '客户服务', '其他'], hint: '可选择多个选项' },
+          { id: 'q7', title: '您认为最需要改进的方面（可多选）', type: 'multi', options: ['功能', '价格', '易用性', '性能', '客户服务', '其他'], hint: '可选择多个选项' },
+          { id: 'q8', title: '您向朋友或同事推荐我们的可能性（0-10）', type: 'nps', min: 0, max: 10, hint: '0 = 完全不可能，10 = 极有可能', summaryLabel: '推荐度' },
+          { id: 'q9', title: '您未来继续使用或续费的可能性', type: 'single', options: ['非常有可能', '比较有可能', '不确定', '不太可能', '非常不可能'] },
+          { id: 'q10', title: '其他建议或反馈', type: 'textarea', placeholder: '请填写任何建议或反馈；如无建议可填写“无”。' }
+        ]
+      },
+      {
+        id: 'product-experience',
+        version: 1,
+        title: '产品体验反馈',
+        description: '5 道题，了解你最常使用的功能、整体体验和改进期望。',
+        icon: '🧪',
+        color: '#e26d3c',
+        questions: [
+          { id: 'q1', title: '你最常使用哪项功能？', type: 'single', options: ['AI 画板', '调查问卷', '文件预览', '其他'] },
+          { id: 'q2', title: '你对整体使用体验的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '整体体验' },
+          { id: 'q3', title: '你觉得上手难度如何？', type: 'rating', min: 1, max: 5, hint: '1 = 非常困难，5 = 非常容易' },
+          { id: 'q4', title: '你喜欢哪些方面？（可多选）', type: 'multi', options: ['界面设计', '功能实用', '操作简单', 'AI 能力', '响应速度', '稳定性', '其他'], hint: '可选择多个选项' },
+          { id: 'q5', title: '你希望我们优先改进什么？', type: 'textarea', placeholder: '请写下你最希望优先改进的地方。' }
+        ]
+      },
+      {
+        id: 'employee-satisfaction',
+        version: 1,
+        title: '员工满意度调查',
+        description: '6 道题，了解团队氛围、成长空间和工作体验。',
+        icon: '👥',
+        color: '#7a5cff',
+        questions: [
+          { id: 'q1', title: '你在当前团队工作多久了？', type: 'single', options: ['少于3个月', '3-6个月', '6-12个月', '1年以上'] },
+          { id: 'q2', title: '你对团队氛围的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '团队氛围' },
+          { id: 'q3', title: '你对工作与生活平衡的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意' },
+          { id: 'q4', title: '你对成长与学习机会的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '成长机会' },
+          { id: 'q5', title: '哪些因素让你愿意继续留在团队？（可多选）', type: 'multi', options: ['团队伙伴', '工作内容', '成长空间', '薪酬福利', '公司文化', '其他'], hint: '可选择多个选项' },
+          { id: 'q6', title: '你对团队或公司的其他建议', type: 'textarea', placeholder: '请填写你的建议或想法。' }
+        ]
+      },
+      {
+        id: 'event-feedback',
+        version: 1,
+        title: '活动反馈调查',
+        description: '5 道题，收集对活动组织、内容和后续活动的反馈。',
+        icon: '🎉',
+        color: '#0f9d8a',
+        questions: [
+          { id: 'q1', title: '你是通过什么渠道了解到本次活动的？', type: 'single', options: ['朋友推荐', '社交媒体', '官方通知', '现场路过', '其他'] },
+          { id: 'q2', title: '你对活动整体组织的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '活动组织' },
+          { id: 'q3', title: '你最喜欢活动的哪个环节？（可多选）', type: 'multi', options: ['主题分享', '互动环节', '自由交流', '场地氛围', '礼品物料'], hint: '可选择多个选项' },
+          { id: 'q4', title: '你向朋友推荐这类活动的可能性（0-10）', type: 'nps', min: 0, max: 10, hint: '0 = 完全不可能，10 = 极有可能', summaryLabel: '推荐度' },
+          { id: 'q5', title: '未来希望增加哪些活动？', type: 'textarea', placeholder: '请写下你期待的活动形式或主题。' }
+        ]
+      },
+      {
+        id: 'service-followup',
+        version: 1,
+        title: '客户服务回访',
+        description: '5 道题，回访最近一次客户服务体验和问题解决情况。',
+        icon: '💬',
+        color: '#d9467f',
+        questions: [
+          { id: 'q1', title: '你本次联系客服的问题类型', type: 'single', options: ['使用问题', '账号与登录', '账单与费用', '功能建议', '其他'] },
+          { id: 'q2', title: '你的问题是否得到解决？', type: 'single', options: ['已解决', '部分解决', '未解决', '还在处理'] },
+          { id: 'q3', title: '你对客服响应速度的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '响应速度' },
+          { id: 'q4', title: '你对客服服务态度的满意度', type: 'rating', min: 1, max: 5, hint: '1 = 非常不满意，5 = 非常满意', summaryLabel: '服务态度' },
+          { id: 'q5', title: '还有什么想补充的？', type: 'textarea', placeholder: '请填写任何补充说明。' }
+        ]
+      }
+    ];
+
+    function surveyById(id) {
+      for (var index = 0; index < SURVEYS.length; index += 1) {
+        if (SURVEYS[index].id === id) return SURVEYS[index];
+      }
+      return null;
+    }
+
+    var currentSurvey = SURVEYS[0];
+    var surveyId = currentSurvey.id;
+    var surveyTitle = currentSurvey.title;
+    var surveyVersion = currentSurvey.version;
+    var questions = currentSurvey.questions;
+
+    var typeNames = {
+      single: '单选',
+      multi: '多选',
+      rating: '1-5 评分',
+      nps: '0-10 推荐度',
+      textarea: '文本'
+    };
+
+    var state = {
+      view: 'home',
+      phase: 'answer',
+      index: 0,
+      submitted: false,
+      flash: INITIAL_FLASH,
+      responses: []
+    };
+
+    function emptyAnswers() {
+      var map = {};
+      questions.forEach(function (question) {
+        if (question.type === 'multi') map[question.id] = [];
+        else if (question.type === 'textarea') map[question.id] = '';
+        else map[question.id] = null;
+      });
+      return map;
+    }
+    state.answers = emptyAnswers();
+
+    function normalizeResponses(list) {
+      if (!Array.isArray(list)) return [];
+      return list.filter(function (response) {
+        return response && typeof response === 'object' &&
+          typeof response.responseId === 'string' && response.responseId !== '' &&
+          Array.isArray(response.answers);
+      });
+    }
+    state.responses = normalizeResponses(INITIAL_RESPONSES);
+
+    function make(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    }
+
+    var els = {
+      flash: document.getElementById('flash'),
+      homeView: document.getElementById('homeView'),
+      surveyView: document.getElementById('surveyView'),
+      reviewView: document.getElementById('reviewView'),
+      detailView: document.getElementById('detailView'),
+      responseList: document.getElementById('responseList'),
+      emptyState: document.getElementById('emptyState'),
+      surveyGrid: document.getElementById('surveyGrid'),
+      surveyName: document.getElementById('surveyName'),
+      surveyDescription: document.getElementById('surveyDescription'),
+      surveyBackButton: document.getElementById('surveyBackButton'),
+      progressText: document.getElementById('progressText'),
+      progressFill: document.getElementById('progressFill'),
+      phaseNotice: document.getElementById('phaseNotice'),
+      questionHost: document.getElementById('questionHost'),
+      prevButton: document.getElementById('prevButton'),
+      nextButton: document.getElementById('nextButton'),
+      reviewBackButton: document.getElementById('reviewBackButton'),
+      reviewMeta: document.getElementById('reviewMeta'),
+      reviewAnswers: document.getElementById('reviewAnswers'),
+      reviewError: document.getElementById('reviewError'),
+      submitPending: document.getElementById('submitPending'),
+      submitButton: document.getElementById('submitButton'),
+      editButton: document.getElementById('editButton'),
+      detailBackButton: document.getElementById('detailBackButton'),
+      detailMeta: document.getElementById('detailMeta'),
+      detailAnswers: document.getElementById('detailAnswers'),
+      leaveModal: document.getElementById('leaveModal'),
+      leaveCancelButton: document.getElementById('leaveCancelButton'),
+      leaveConfirmButton: document.getElementById('leaveConfirmButton')
+    };
+
+    function typeLabel(type) {
+      return typeNames[type] || type || '题目';
+    }
+
+    function formatDateTime(value) {
+      var date = value ? new Date(value) : null;
+      if (!date || isNaN(date.getTime())) return '未知时间';
+      try {
+        return date.toLocaleString('zh-CN', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        });
+      } catch (error) {
+        return date.toLocaleString();
+      }
+    }
+
+    function shortId(value) {
+      if (typeof value !== 'string' || value === '') return '—';
+      return value.length > 24 ? value.slice(0, 15) + '…' + value.slice(-7) : value;
+    }
+
+    function timeOf(value) {
+      var time = value ? new Date(value).getTime() : 0;
+      return isNaN(time) ? 0 : time;
+    }
+
+    function sortedResponses() {
+      return state.responses.slice().sort(function (a, b) {
+        return timeOf(b.submittedAt) - timeOf(a.submittedAt);
+      });
+    }
+
+    function requestAnswer(response, questionId) {
+      var answers = Array.isArray(response.answers) ? response.answers : [];
+      for (var index = 0; index < answers.length; index += 1) {
+        var answer = answers[index];
+        if (answer && answer.questionId === questionId) return answer;
+      }
+      return null;
+    }
+
+    function summaryText(response) {
+      var survey = surveyById(response.surveyId);
+      if (!survey) return '';
+      var parts = [];
+      for (var index = 0; index < survey.questions.length && parts.length < 2; index += 1) {
+        var question = survey.questions[index];
+        if (!question.summaryLabel) continue;
+        var answer = requestAnswer(response, question.id);
+        if (!answer) continue;
+        if ((question.type === 'rating' || question.type === 'nps') && typeof answer.value === 'number') {
+          parts.push(question.summaryLabel + ' ' + answer.value + '/' + question.max);
+        }
+      }
+      return parts.join(' · ');
+    }
+
+    function formatAnswer(value) {
+      if (Array.isArray(value)) return value.length > 0 ? value.join('、') : '未作答';
+      if (value === null || value === undefined || value === '') return '未作答';
+      return String(value);
+    }
+
+    function renderFlash() {
+      if (!state.flash || typeof state.flash !== 'object') {
+        els.flash.hidden = true;
+        els.flash.textContent = '';
+        return;
+      }
+      els.flash.hidden = false;
+      els.flash.className = 'flash' + (state.flash.kind ? ' ' + state.flash.kind : '');
+      els.flash.textContent = state.flash.text || '';
+    }
+
+    function renderSurveyCards() {
+      els.surveyGrid.innerHTML = '';
+      SURVEYS.forEach(function (survey) {
+        var card = make('article', 'survey-card');
+        card.setAttribute('role', 'listitem');
+        card.style.setProperty('--survey-color', survey.color);
+
+        var top = make('div', 'survey-card-top');
+        var icon = make('span', 'survey-icon', survey.icon);
+        icon.setAttribute('aria-hidden', 'true');
+        top.appendChild(icon);
+        var saved = state.responses.filter(function (response) { return response.surveyId === survey.id; }).length;
+        top.appendChild(make('span', 'survey-card-count', saved === 0 ? '暂无答卷' : saved + ' 份答卷'));
+        card.appendChild(top);
+
+        card.appendChild(make('h3', 'survey-card-title', survey.title));
+        card.appendChild(make('p', 'survey-card-description', survey.description));
+
+        var foot = make('div', 'survey-card-foot');
+        foot.appendChild(make('span', 'survey-card-count', survey.questions.length + ' 道题'));
+        var start = make('button', 'primary', '开始填写');
+        start.type = 'button';
+        start.setAttribute('aria-label', '开始填写 ' + survey.title);
+        start.addEventListener('click', function () { startNewSurvey(survey.id); });
+        foot.appendChild(start);
+        card.appendChild(foot);
+        els.surveyGrid.appendChild(card);
+      });
+    }
+
+    function renderHome() {
+      var responses = sortedResponses();
+      renderFlash();
+      renderSurveyCards();
+      els.emptyState.hidden = responses.length > 0;
+      els.responseList.innerHTML = '';
+
+      responses.forEach(function (response) {
+        var item = make('div', 'response-item');
+        item.setAttribute('role', 'listitem');
+
+        var main = make('div', 'response-main');
+        var surveyName = response.surveyTitle || (response.surveyId ? response.surveyId : '问卷');
+        var title = make('div', 'response-title', surveyName + ' · 答卷 ');
+        title.appendChild(make('span', 'mono', shortId(response.responseId)));
+        main.appendChild(title);
+
+        var metaParts = ['提交于 ' + formatDateTime(response.submittedAt)];
+        var summary = summaryText(response);
+        if (summary) metaParts.push(summary);
+        main.appendChild(make('div', 'response-meta', metaParts.join(' · ')));
+        item.appendChild(main);
+
+        var viewButton = make('button', 'secondary', '查看');
+        viewButton.type = 'button';
+        viewButton.addEventListener('click', function () { openDetail(response.responseId); });
+        item.appendChild(viewButton);
+        els.responseList.appendChild(item);
+      });
+    }
+
+    function showView(name) {
+      state.view = name;
+      els.homeView.hidden = name !== 'home';
+      els.surveyView.hidden = name !== 'survey';
+      els.reviewView.hidden = name !== 'review';
+      els.detailView.hidden = name !== 'detail';
+      window.scrollTo(0, 0);
+    }
+
+    function goHome() {
+      showView('home');
+      renderHome();
+    }
+
+    function openDetail(responseId) {
+      var response = null;
+      for (var index = 0; index < state.responses.length; index += 1) {
+        if (state.responses[index].responseId === responseId) {
+          response = state.responses[index];
+          break;
+        }
+      }
+      if (!response) {
+        goHome();
+        return;
+      }
+
+      var detailSurvey = response.surveyTitle || (response.surveyId ? response.surveyId : '未知调查');
+      els.detailMeta.textContent = '调查：' + detailSurvey + ' · 提交时间：' + formatDateTime(response.submittedAt) + ' · 答卷 ID：' + response.responseId;
+      els.detailAnswers.innerHTML = '';
+
+      response.answers.forEach(function (answer, answerIndex) {
+        var row = make('div', 'answer-row');
+        var label = make('div', 'answer-q');
+        var questionText = answer && answer.question ? answer.question : (answer && answer.questionId ? answer.questionId : '题目');
+        label.textContent = 'Q' + (answerIndex + 1) + '. ' + questionText + '（' + typeLabel(answer && answer.type) + '）';
+        row.appendChild(label);
+        row.appendChild(make('div', 'answer-value', formatAnswer(answer && answer.value)));
+        els.detailAnswers.appendChild(row);
+      });
+
+      showView('detail');
+    }
+
+    function isAllowedAnswer(question, value) {
+      if (question.type === 'textarea') {
+        return typeof value === 'string' && value.trim() !== '';
+      }
+      if (question.type === 'multi') {
+        if (!Array.isArray(value) || value.length === 0) return false;
+        for (var multiIndex = 0; multiIndex < value.length; multiIndex += 1) {
+          if (question.options.indexOf(value[multiIndex]) === -1) return false;
+        }
+        return true;
+      }
+      if (question.type === 'single') {
+        return typeof value === 'string' && question.options.indexOf(value) !== -1;
+      }
+      if (question.type === 'rating' || question.type === 'nps') {
+        return typeof value === 'number' && isFinite(value) && Math.floor(value) === value &&
+          value >= question.min && value <= question.max;
+      }
+      return false;
+    }
+
+    function isQuestionAnswered(question) {
+      return isAllowedAnswer(question, state.answers[question.id]);
+    }
+
+    function countMissing() {
+      return questions.filter(function (question) { return !isQuestionAnswered(question); }).length;
+    }
+
+    function firstUnansweredIndex() {
+      for (var index = 0; index < questions.length; index += 1) {
+        if (!isQuestionAnswered(questions[index])) return index;
+      }
+      return -1;
+    }
+
+    function nextUnansweredIndexAfter(index) {
+      for (var step = 1; step < questions.length; step += 1) {
+        var candidate = (index + step) % questions.length;
+        if (!isQuestionAnswered(questions[candidate])) return candidate;
+      }
+      return -1;
+    }
+
+    function finalAnswerValue(question) {
+      var value = state.answers[question.id];
+      if (question.type === 'textarea') return typeof value === 'string' ? value.trim() : '';
+      if (question.type === 'multi') return Array.isArray(value) ? value.slice() : [];
+      return value;
+    }
+
+    function readDomAnswer(question) {
+      var host = els.questionHost;
+      if (question.type === 'textarea') {
+        var textarea = host.querySelector('textarea');
+        return textarea ? textarea.value : '';
+      }
+      if (question.type === 'multi') {
+        var selected = host.querySelectorAll('input[type="checkbox"]:checked');
+        var values = [];
+        for (var index = 0; index < selected.length; index += 1) {
+          if (question.options.indexOf(selected[index].value) !== -1) values.push(selected[index].value);
+        }
+        return values;
+      }
+      var radio = host.querySelector('input[type="radio"]:checked');
+      if (!radio) return null;
+      if (question.type === 'single') {
+        return question.options.indexOf(radio.value) !== -1 ? radio.value : null;
+      }
+      if (question.type === 'rating' || question.type === 'nps') {
+        var numberValue = Number(radio.value);
+        return isFinite(numberValue) && numberValue >= question.min && numberValue <= question.max ? numberValue : null;
+      }
+      return null;
+    }
+
+    function onAnswerInteraction() {
+      if (state.submitted) return;
+      var question = questions[state.index];
+      state.answers[question.id] = readDomAnswer(question);
+      updateSurveyUI();
+    }
+
+    function updatePhaseNotice(missingCount, question, currentAnswered) {
+      if (state.phase === 'makeup') {
+        els.phaseNotice.hidden = false;
+        els.phaseNotice.textContent = missingCount > 0
+          ? '还有 ' + missingCount + ' 题未作答，必须全部作答后才能进入提交页面。'
+          : '全部题目已作答，可以查看并提交。';
+        return;
+      }
+      if (state.index === questions.length - 1 && !currentAnswered && missingCount === 1) {
+        els.phaseNotice.hidden = false;
+        els.phaseNotice.textContent = '这是最后一道未作答题，必须作答后才能继续。';
+        return;
+      }
+      els.phaseNotice.hidden = true;
+      els.phaseNotice.textContent = '';
+    }
+
+    function updateNavigation(question, missingCount, currentAnswered) {
+      var showPrev = state.phase === 'answer' && state.index > 0;
+      els.prevButton.hidden = !showPrev;
+      els.prevButton.disabled = !showPrev;
+
+      if (state.phase === 'answer') {
+        if (state.index < questions.length - 1) {
+          els.nextButton.textContent = currentAnswered ? '下一题' : '跳过';
+          els.nextButton.disabled = false;
+          return;
+        }
+        if (currentAnswered && missingCount === 0) {
+          els.nextButton.textContent = '查看并提交';
+          els.nextButton.disabled = false;
+        } else if (currentAnswered) {
+          els.nextButton.textContent = '检查未答题';
+          els.nextButton.disabled = false;
+        } else if (missingCount === 1) {
+          els.nextButton.textContent = '必须作答';
+          els.nextButton.disabled = true;
+        } else {
+          els.nextButton.textContent = '跳过';
+          els.nextButton.disabled = false;
+        }
+        return;
+      }
+
+      if (missingCount === 0) {
+        els.nextButton.textContent = '查看并提交';
+        els.nextButton.disabled = false;
+      } else if (!currentAnswered && missingCount === 1) {
+        els.nextButton.textContent = '必须作答';
+        els.nextButton.disabled = true;
+      } else {
+        els.nextButton.textContent = currentAnswered ? '下一题' : '跳过';
+        els.nextButton.disabled = false;
+      }
+    }
+
+    function updateSurveyUI() {
+      var question = questions[state.index];
+      var currentAnswered = isQuestionAnswered(question);
+      var missingCount = countMissing();
+      var status = els.questionHost.querySelector('[data-status="' + question.id + '"]');
+      if (status) {
+        status.textContent = currentAnswered ? '已作答' : '未作答';
+        status.classList.toggle('done', currentAnswered);
+      }
+      els.progressText.textContent = '第 ' + (state.index + 1) + ' / ' + questions.length + ' 题 · 已答 ' + (questions.length - missingCount) + ' / ' + questions.length;
+      els.progressFill.style.width = ((questions.length - missingCount) / questions.length * 100) + '%';
+      updatePhaseNotice(missingCount, question, currentAnswered);
+      updateNavigation(question, missingCount, currentAnswered);
+    }
+
+    function renderQuestion() {
+      var question = questions[state.index];
+      var value = state.answers[question.id];
+      els.questionHost.innerHTML = '';
+
+      var card = make('article', 'question');
+      card.setAttribute('data-qid', question.id);
+
+      var meta = make('div', 'qmeta');
+      meta.appendChild(make('span', 'qnum', String(state.index + 1)));
+      meta.appendChild(make('span', 'qtype', typeLabel(question.type)));
+      meta.appendChild(make('span', 'qrequired', '必答'));
+      var status = make('span', 'qstatus', isQuestionAnswered(question) ? '已作答' : '未作答');
+      status.setAttribute('data-status', question.id);
+      if (isQuestionAnswered(question)) status.classList.add('done');
+      meta.appendChild(status);
+      card.appendChild(meta);
+
+      if (question.type === 'textarea') {
+        var label = make('label', 'qtitle', question.title + ' ');
+        label.htmlFor = question.id;
+        var labelStar = make('span', 'req', '*');
+        labelStar.setAttribute('aria-hidden', 'true');
+        label.appendChild(labelStar);
+        card.appendChild(label);
+
+        var textarea = document.createElement('textarea');
+        textarea.id = question.id;
+        textarea.name = question.id;
+        textarea.rows = 4;
+        textarea.placeholder = question.placeholder || '';
+        textarea.value = typeof value === 'string' ? value : '';
+        textarea.setAttribute('aria-required', 'true');
+        card.appendChild(textarea);
+      } else {
+        var fieldset = make('fieldset', 'qfield');
+        var legend = make('legend', 'qtitle', question.title + ' ');
+        var star = make('span', 'req', '*');
+        star.setAttribute('aria-hidden', 'true');
+        legend.appendChild(star);
+        fieldset.appendChild(legend);
+
+        var options = make('div', 'options');
+        var values = [];
+        if (question.type === 'single' || question.type === 'multi') {
+          values = question.options.slice();
+        } else {
+          for (var number = question.min; number <= question.max; number += 1) values.push(number);
+        }
+
+        values.forEach(function (optionValue) {
+          var optionLabel = make('label', 'option');
+          var input = document.createElement('input');
+          input.type = question.type === 'multi' ? 'checkbox' : 'radio';
+          input.name = question.id;
+          input.value = String(optionValue);
+          input.setAttribute('aria-required', 'true');
+          if (question.type === 'multi') {
+            input.checked = Array.isArray(value) && value.indexOf(String(optionValue)) !== -1;
+          } else {
+            input.checked = value !== null && value !== undefined && String(value) === String(optionValue);
+          }
+          optionLabel.appendChild(input);
+          optionLabel.appendChild(make('span', '', String(optionValue)));
+          options.appendChild(optionLabel);
+        });
+        fieldset.appendChild(options);
+        card.appendChild(fieldset);
+      }
+
+      if (question.hint) card.appendChild(make('p', 'qhint', question.hint));
+      els.questionHost.appendChild(card);
+      updateSurveyUI();
+      window.scrollTo(0, 0);
+    }
+
+    function enterMakeup() {
+      var first = firstUnansweredIndex();
+      if (first === -1) {
+        openReview();
+        return;
+      }
+      state.phase = 'makeup';
+      state.index = first;
+      renderQuestion();
+      showView('survey');
+    }
+
+    function renderReview() {
+      els.reviewError.hidden = true;
+      els.reviewError.textContent = '';
+      els.submitPending.hidden = true;
+      els.submitButton.disabled = false;
+      els.editButton.disabled = false;
+      els.reviewBackButton.disabled = false;
+      els.submitButton.textContent = '提交问卷';
+      els.reviewMeta.textContent = '《' + surveyTitle + '》全部 ' + questions.length + ' 题已作答。请确认答案；确认无误后提交，提交后会保存为 JSON 文件。';
+      els.reviewAnswers.innerHTML = '';
+      questions.forEach(function (question, index) {
+        var row = make('div', 'answer-row');
+        row.appendChild(make('div', 'answer-q', 'Q' + (index + 1) + '. ' + question.title));
+        row.appendChild(make('div', 'answer-value', formatAnswer(finalAnswerValue(question))));
+        els.reviewAnswers.appendChild(row);
+      });
+    }
+
+    function openReview() {
+      if (countMissing() > 0) {
+        enterMakeup();
+        return;
+      }
+      renderReview();
+      showView('review');
+    }
+
+    function reviewEdit() {
+      if (state.submitted) return;
+      state.phase = 'answer';
+      state.index = 0;
+      renderQuestion();
+      showView('survey');
+    }
+
+    function buildResponse() {
+      var answers = questions.map(function (question) {
+        return {
+          questionId: question.id,
+          question: question.title,
+          type: question.type,
+          value: finalAnswerValue(question)
+        };
+      });
+      return {
+        schemaVersion: 1,
+        appId: appId,
+        surveyId: surveyId,
+        surveyTitle: surveyTitle,
+        surveyVersion: surveyVersion,
+        responseId: makeResponseId(),
+        submittedAt: new Date().toISOString(),
+        answers: answers
+      };
+    }
+
+    function makeResponseId() {
+      try {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return 'resp_' + window.crypto.randomUUID();
+        }
+      } catch (ignore) {}
+      return 'resp_' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function handleNext() {
+      if (state.submitted) return;
+      var question = questions[state.index];
+      var missingCount = countMissing();
+      var currentAnswered = isQuestionAnswered(question);
+
+      if (state.phase === 'answer') {
+        if (state.index < questions.length - 1) {
+          state.index += 1;
+          renderQuestion();
+          return;
+        }
+        if (missingCount === 0) {
+          openReview();
+          return;
+        }
+        if (!currentAnswered && missingCount === 1) return;
+        enterMakeup();
+        return;
+      }
+
+      if (missingCount === 0) {
+        openReview();
+        return;
+      }
+      if (!currentAnswered && missingCount === 1) return;
+      var nextIndex = nextUnansweredIndexAfter(state.index);
+      if (nextIndex === -1) return;
+      state.index = nextIndex;
+      renderQuestion();
+    }
+
+    function handlePrevious() {
+      if (state.phase !== 'answer' || state.index === 0) return;
+      state.index -= 1;
+      renderQuestion();
+    }
+
+    function clearDraft() {
+      state.answers = emptyAnswers();
+      state.phase = 'answer';
+      state.index = 0;
+      state.submitted = false;
+    }
+
+    function applyInitialAnswers(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+      questions.forEach(function (question) {
+        if (!Object.prototype.hasOwnProperty.call(raw, question.id)) return;
+        var value = raw[question.id];
+        if (!isAllowedAnswer(question, value)) return;
+        state.answers[question.id] = question.type === 'multi' ? value.slice() : value;
+      });
+    }
+
+    function initializePage() {
+      if (INITIAL_PAGE === 'question' || INITIAL_PAGE === 'review' || INITIAL_PAGE === 'detail') {
+        if (INITIAL_PAGE === 'detail') {
+          renderHome();
+          openDetail(INITIAL_RESPONSE_ID);
+          return;
+        }
+        var requestedSurvey = surveyById(INITIAL_SURVEY_ID) || SURVEYS[0];
+        activateSurvey(requestedSurvey);
+        clearDraft();
+        applyInitialAnswers(INITIAL_ANSWERS);
+        if (INITIAL_PAGE === 'question') {
+          var requestedIndex = Number(INITIAL_INDEX);
+          var pageIndex = isFinite(requestedIndex) ? Math.floor(requestedIndex) : 0;
+          state.index = Math.max(0, Math.min(questions.length - 1, pageIndex));
+          state.phase = INITIAL_PHASE === 'makeup' ? 'makeup' : 'answer';
+          renderQuestion();
+          showView('survey');
+          return;
+        }
+        if (countMissing() === 0) {
+          renderReview();
+          showView('review');
+        } else {
+          enterMakeup();
+        }
+        return;
+      }
+      renderHome();
+      showView('home');
+    }
+
+    function handleBackToHome() {
+      if (state.submitted) return;
+      var hasAnswer = questions.some(function (question) { return isQuestionAnswered(question); });
+      if (hasAnswer) {
+        openLeaveModal();
+        return;
+      }
+      clearDraft();
+      goHome();
+    }
+
+    function openLeaveModal() {
+      els.leaveModal.hidden = false;
+      els.leaveCancelButton.focus();
+    }
+
+    function closeLeaveModal() {
+      els.leaveModal.hidden = true;
+      els.surveyBackButton.focus();
+    }
+
+    function activateSurvey(survey) {
+      currentSurvey = survey;
+      surveyId = survey.id;
+      surveyTitle = survey.title;
+      surveyVersion = survey.version;
+      questions = survey.questions;
+      els.surveyName.textContent = survey.title;
+      els.surveyDescription.textContent = survey.description;
+    }
+
+    function startNewSurvey(requestedId) {
+      var survey = surveyById(requestedId || 'customer-satisfaction');
+      if (!survey) return false;
+      activateSurvey(survey);
+      state.flash = null;
+      clearDraft();
+      renderQuestion();
+      showView('survey');
+      return true;
+    }
+
+    function handleSubmit() {
+      if (state.submitted) return;
+      if (countMissing() > 0) {
+        enterMakeup();
+        return;
+      }
+      if (!window.gpp || typeof window.gpp.emit !== 'function') {
+        els.reviewError.hidden = false;
+        els.reviewError.textContent = '无法提交：GPP 事件通道不可用。请重新打开应用后再试。';
+        return;
+      }
+      var response = buildResponse();
+      try {
+        window.gpp.emit('survey-submit', response);
+      } catch (error) {
+        els.reviewError.hidden = false;
+        els.reviewError.textContent = '提交失败：无法发送答卷，请重试。';
+        return;
+      }
+      state.submitted = true;
+      els.submitButton.disabled = true;
+      els.submitButton.textContent = '已提交';
+      els.editButton.disabled = true;
+      els.reviewBackButton.disabled = true;
+      els.submitPending.hidden = false;
+    }
+
+    function commandSummary() {
+      var question = state.view === 'survey' ? questions[state.index] : null;
+      return {
+        view: state.view,
+        phase: state.phase,
+        index: state.index,
+        surveyId: currentSurvey.id,
+        surveyTitle: currentSurvey.title,
+        questionId: question ? question.id : null,
+        answered: questions.length - countMissing(),
+        total: questions.length,
+        submitted: state.submitted
+      };
+    }
+
+    function clickRadioValue(question, value) {
+      var inputs = els.questionHost.querySelectorAll('input[type="radio"]');
+      for (var i = 0; i < inputs.length; i += 1) {
+        if (inputs[i].value === String(value)) {
+          inputs[i].click();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function setCheckedValue(question, value) {
+      if (!isAllowedAnswer(question, value)) {
+        throw new Error('答案不符合当前题目的要求');
+      }
+      if (question.type === 'textarea') {
+        var textarea = els.questionHost.querySelector('textarea');
+        if (!textarea) throw new Error('当前页面没有文本输入框');
+        textarea.value = value;
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      if (question.type === 'multi') {
+        var boxes = els.questionHost.querySelectorAll('input[type="checkbox"]');
+        for (var i = 0; i < boxes.length; i += 1) {
+          var shouldCheck = value.indexOf(boxes[i].value) !== -1;
+          if (boxes[i].checked !== shouldCheck) boxes[i].click();
+        }
+        return;
+      }
+      if (!clickRadioValue(question, value)) throw new Error('当前页面找不到该选项');
+    }
+
+    function runAgentCommand(command) {
+      if (!command || typeof command !== 'object') throw new Error('无效的命令');
+      var type = typeof command.type === 'string' ? command.type : '';
+      if (type === 'start-new') {
+        if (state.view !== 'home') throw new Error('只有首页可以开始新的答卷');
+        var requestedSurveyId = command.surveyId === undefined || command.surveyId === null || command.surveyId === ''
+          ? 'customer-satisfaction'
+          : String(command.surveyId);
+        var requestedSurvey = surveyById(requestedSurveyId);
+        if (!requestedSurvey) throw new Error('找不到调查模板：' + requestedSurveyId);
+        startNewSurvey(requestedSurvey.id);
+        return { message: '已开始：' + requestedSurvey.title, state: commandSummary() };
+      }
+      if (type === 'answer') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在可作答的答题页面');
+        var question = questions[state.index];
+        if (command.option !== undefined && command.option !== null) {
+          if (question.type === 'textarea') throw new Error('文本题请用 value 提供文字');
+          if (typeof command.option !== 'number' || Math.floor(command.option) !== command.option) {
+            throw new Error('option 必须是选项序号整数');
+          }
+          var ordinal = command.option;
+          var count = question.type === 'single' || question.type === 'multi'
+            ? question.options.length
+            : question.max - question.min + 1;
+          if (ordinal < 1 || ordinal > count) throw new Error('选项序号超出范围');
+          if (question.type === 'single') {
+            setCheckedValue(question, question.options[ordinal - 1]);
+          } else if (question.type === 'multi') {
+            var boxes = els.questionHost.querySelectorAll('input[type="checkbox"]');
+            var target = question.options[ordinal - 1];
+            for (var i = 0; i < boxes.length; i += 1) {
+              if (boxes[i].value === String(target)) { boxes[i].click(); break; }
+            }
+          } else {
+            setCheckedValue(question, question.min + ordinal - 1);
+          }
+        } else if (command.value !== undefined) {
+          var supplied = command.value;
+          if (question.type === 'textarea') supplied = supplied === null ? '' : String(supplied);
+          setCheckedValue(question, supplied);
+        } else if (typeof command.text === 'string') {
+          if (question.type !== 'textarea') throw new Error('当前题目不使用文本输入');
+          setCheckedValue(question, command.text);
+        } else {
+          throw new Error('answer 需要 option 或 value');
+        }
+        return {
+          message: '已选择',
+          answer: finalAnswerValue(question),
+          state: commandSummary()
+        };
+      }
+      if (type === 'next' || type === 'skip') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在答题页面');
+        if (els.nextButton.disabled) throw new Error('当前题目必须作答，不能跳过');
+        var label = els.nextButton.textContent;
+        els.nextButton.click();
+        return { message: '已执行：' + label, state: commandSummary() };
+      }
+      if (type === 'previous' || type === 'prev') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在答题页面');
+        if (els.prevButton.hidden || els.prevButton.disabled) throw new Error('当前没有上一题');
+        els.prevButton.click();
+        return { message: '已返回上一题', state: commandSummary() };
+      }
+      if (type === 'review') {
+        if (state.view !== 'survey' || state.submitted) throw new Error('当前不在答题页面');
+        openReview();
+        return { message: '已进入提交确认或补答流程', state: commandSummary() };
+      }
+      if (type === 'submit') {
+        if (state.view !== 'review') throw new Error('只有提交确认页可以提交问卷');
+        if (state.submitted) throw new Error('这份答卷已经提交');
+        if (countMissing() > 0) throw new Error('仍有未作答题目，不能提交');
+        els.submitButton.click();
+        if (!state.submitted) throw new Error('提交未能发送，请查看页面提示');
+        return { message: '答卷已提交，正在保存', state: commandSummary() };
+      }
+      if (type === 'edit') {
+        if (state.view !== 'review' || state.submitted) throw new Error('当前不在可修改的提交确认页');
+        els.reviewBackButton.click();
+        return { message: '已返回修改', state: commandSummary() };
+      }
+      if (type === 'home') {
+        if (state.view === 'home') return { message: '已在首页', state: commandSummary() };
+        if (state.view === 'detail') {
+          els.detailBackButton.click();
+          return { message: '已返回首页', state: commandSummary() };
+        }
+        if (state.view === 'survey') {
+          var hasAnswer = questions.some(function (question) { return isQuestionAnswered(question); });
+          if (hasAnswer) {
+            openLeaveModal();
+            return { message: '已请求返回首页，等待确认放弃当前草稿', state: commandSummary() };
+          }
+          clearDraft();
+          goHome();
+          return { message: '已返回首页', state: commandSummary() };
+        }
+        throw new Error('当前页面无法直接返回首页');
+      }
+      if (type === 'confirm-leave') {
+        if (els.leaveModal.hidden) throw new Error('当前没有等待确认的离开请求');
+        els.leaveConfirmButton.click();
+        return { message: '已放弃草稿并返回首页', state: commandSummary() };
+      }
+      if (type === 'cancel-leave') {
+        if (els.leaveModal.hidden) throw new Error('当前没有等待确认的离开请求');
+        els.leaveCancelButton.click();
+        return { message: '已取消返回首页', state: commandSummary() };
+      }
+      if (type === 'view-response') {
+        if (state.view !== 'home') throw new Error('只有首页可以查看已保存答卷');
+        if (typeof command.responseId !== 'string' || command.responseId === '') throw new Error('view-response 需要 responseId');
+        var found = state.responses.some(function (response) { return response.responseId === command.responseId; });
+        if (!found) throw new Error('找不到这份已保存答卷');
+        openDetail(command.responseId);
+        return { message: '已打开答卷', state: commandSummary() };
+      }
+      throw new Error('不支持的命令类型：' + type);
+    }
+
+    if (window.gpp && typeof window.gpp.onCommand === 'function') {
+      window.gpp.onCommand(runAgentCommand);
+    }
+
+    els.surveyBackButton.addEventListener('click', handleBackToHome);
+    els.prevButton.addEventListener('click', handlePrevious);
+    els.nextButton.addEventListener('click', handleNext);
+    els.reviewBackButton.addEventListener('click', reviewEdit);
+    els.editButton.addEventListener('click', reviewEdit);
+    els.submitButton.addEventListener('click', handleSubmit);
+    els.detailBackButton.addEventListener('click', goHome);
+    els.leaveCancelButton.addEventListener('click', closeLeaveModal);
+    els.leaveConfirmButton.addEventListener('click', function () {
+      els.leaveModal.hidden = true;
+      clearDraft();
+      goHome();
+    });
+    els.leaveModal.addEventListener('click', function (event) {
+      if (event.target === els.leaveModal) closeLeaveModal();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !els.leaveModal.hidden) closeLeaveModal();
+    });
+
+    els.questionHost.addEventListener('input', onAnswerInteraction);
+    els.questionHost.addEventListener('change', onAnswerInteraction);
+
+    var surveyForm = document.getElementById('surveyForm');
+    if (surveyForm) {
+      surveyForm.addEventListener('submit', function (event) { event.preventDefault(); });
+    }
+
+    initializePage();
+  })();
+</script>
+</body>
+</html>

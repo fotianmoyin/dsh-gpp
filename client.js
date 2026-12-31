@@ -8,6 +8,10 @@ window.__ModuleLoader__.load({
     const TAB_KIND = 'viewworker'
     const VIEW_ID = /^vw_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
     const FRESH_VIEW_MS = 120_000
+    const LIVE_POLL_MS = 350
+    const CHAT_IDLE_MS = 900
+    const CHAT_ACTIVE_MS = 260
+    const CHAT_AUTO_COLLAPSE_MS = 3600
     const CONTROL_STORAGE_PREFIX = 'viewworker.control.v1:'
     const handledControls = new Map()
     const handledCommands = new Set()
@@ -44,6 +48,28 @@ window.__ModuleLoader__.load({
       closeApp: 'Close app and return to GPP home',
       returning: 'Returning to GPP home…',
       gppAppBar: 'GPP app bar',
+      gppHomeBar: 'GPP home title bar',
+      chatPlaceholderHome: 'Ask GPP AI to operate the home screen or open apps…',
+      chatPlaceholderApp: 'Ask this app\'s AI to operate this app for you…',
+      chatAiHintPreparing: 'Preparing the AI session, please wait…',
+      chatAiHintSending: 'Handing your message to the AI…',
+      chatAiHintThinking: 'AI is thinking, please wait…',
+      chatAiHintTool: 'AI is operating the page, please wait…',
+      chatSend: 'Send message',
+      chatDialogLabel: 'GPP AI conversation',
+      chatClose: 'Close conversation',
+      chatTitleHome: 'GPP session',
+      chatTitleApp: '{title} · App AI',
+      chatHintHome: 'The current GPP conversation handles this home screen.',
+      chatHintApp: 'Dedicated app session · app context and exit path loaded',
+      chatEmptyHome: 'Ask the GPP AI to control the home screen or open an app.',
+      chatEmptyApp: 'This is a dedicated AI session for {title}. Tell it what to do in this app.',
+      chatThinking: 'Thinking…',
+      chatUsingTool: 'Using {tool}…',
+      chatPreparing: 'Preparing the AI session…',
+      chatReadFailed: 'Could not load this conversation. Retrying…',
+      chatSendFailed: 'Message not sent. Please try again.',
+      chatLocalEcho: 'You',
     }
 
     const zh = {
@@ -66,6 +92,28 @@ window.__ModuleLoader__.load({
       closeApp: '关闭应用并返回 GPP 主屏',
       returning: '正在返回 GPP 主屏…',
       gppAppBar: 'GPP 应用标题栏',
+      gppHomeBar: 'GPP 主屏标题栏',
+      chatPlaceholderHome: '让 GPP AI 帮你操作主屏、打开应用…',
+      chatPlaceholderApp: '让应用 AI 帮你操作当前应用…',
+      chatAiHintPreparing: '正在准备 AI 会话，请稍候…',
+      chatAiHintSending: '正在把消息交给 AI，请稍候…',
+      chatAiHintThinking: 'AI 正在思考，请稍候…',
+      chatAiHintTool: 'AI 正在执行操作，请稍候…',
+      chatSend: '发送消息',
+      chatDialogLabel: 'GPP AI 对话',
+      chatClose: '收起对话',
+      chatTitleHome: 'GPP 会话',
+      chatTitleApp: '{title} · 应用 AI',
+      chatHintHome: '当前对话由 GPP 会话 AI 处理',
+      chatHintApp: '独立应用会话 · 已载入应用定位与退出方式',
+      chatEmptyHome: '告诉 GPP 会话 AI 你想在主屏做什么，比如“打开调查问卷”。',
+      chatEmptyApp: '这是 {title} 的专用 AI 会话。告诉它你想在这个应用里做什么。',
+      chatThinking: '思考中…',
+      chatUsingTool: '正在调用 {tool}…',
+      chatPreparing: '正在准备 AI 会话…',
+      chatReadFailed: '对话加载失败，正在重试…',
+      chatSendFailed: '消息发送失败，请重试。',
+      chatLocalEcho: '你',
     }
 
     const STYLE_TEXT = `
@@ -199,6 +247,8 @@ window.__ModuleLoader__.load({
       }
       .vw-appbar {
         display: flex;
+        position: relative;
+        z-index: 3;
         flex: none;
         align-items: center;
         gap: 10px;
@@ -254,10 +304,11 @@ window.__ModuleLoader__.load({
       }
       .vw-appbar-heading {
         display: flex;
-        flex: 1 1 auto;
+        flex: 0 1 auto;
         flex-direction: column;
         gap: 1px;
         min-width: 0;
+        max-width: 220px;
       }
       .vw-appbar-title {
         min-width: 0;
@@ -296,9 +347,315 @@ window.__ModuleLoader__.load({
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      @container (max-width: 420px) {
+      .vw-homebar {
+        display: flex;
+        position: relative;
+        z-index: 3;
+        flex: none;
+        align-items: center;
+        gap: 10px;
+        min-height: 46px;
+        padding: 6px 12px;
+        box-sizing: border-box;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
+        background: var(--dsw-alias-bg-layer-1);
+        color: var(--dsw-alias-label-primary);
+      }
+      .vw-homebar-brand {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 18px;
+        white-space: nowrap;
+      }
+      .vw-homebar-brand .vw-glyph {
+        color: var(--dsw-alias-brand-primary);
+      }
+      .vw-chat {
+        position: relative;
+        z-index: 1;
+        flex: 1 1 220px;
+        min-width: 120px;
+        max-width: 600px;
+        margin-left: auto;
+      }
+      .vw-chat.vw-chat-expanded {
+        z-index: 40;
+      }
+      .vw-chat-composer {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 30px;
+        padding: 0 3px 0 10px;
+        box-sizing: border-box;
+        border: 1px solid var(--dsw-alias-border-l2);
+        border-radius: 999px;
+        background: var(--dsw-alias-bg-base);
+        transition: border-color 120ms ease, border-radius 150ms ease,
+          background-color 150ms ease, box-shadow 120ms ease;
+      }
+      .vw-chat-composer:focus-within {
+        border-color: var(--dsw-alias-brand-primary);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+      }
+      .vw-chat.vw-chat-expanded .vw-chat-composer {
+        border-color: var(--dsw-alias-brand-primary);
+        border-bottom-color: transparent;
+        border-radius: 16px 16px 0 0;
+        background: var(--dsw-alias-bg-layer-1);
+        box-shadow: none;
+      }
+      .vw-chat-input {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--dsw-alias-label-primary);
+        font: inherit;
+        font-size: 12px;
+      }
+      .vw-chat-input::placeholder {
+        color: var(--dsw-alias-label-secondary);
+        opacity: 0.9;
+      }
+      .vw-chat-input.vw-chat-ai-hint::placeholder {
+        color: #2563eb;
+        opacity: 1;
+      }
+      .vw-chat-input:disabled {
+        cursor: default;
+        opacity: 0.6;
+      }
+      .vw-chat-send {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: var(--dsw-alias-brand-primary);
+        color: var(--dsw-alias-label-on-color);
+        cursor: pointer;
+      }
+      .vw-chat-send:hover:not(:disabled) {
+        filter: brightness(1.08);
+      }
+      .vw-chat-send:focus-visible {
+        outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: 2px;
+      }
+      .vw-chat-send:disabled {
+        background: var(--dsw-alias-bg-layer-2);
+        color: var(--dsw-alias-label-secondary);
+        cursor: default;
+      }
+      .vw-chat-panel {
+        display: flex;
+        position: absolute;
+        top: 100%;
+        right: 0;
+        left: 0;
+        z-index: 30;
+        flex-direction: column;
+        width: auto;
+        max-height: min(420px, 58vh);
+        overflow: hidden;
+        box-sizing: border-box;
+        border: 1px solid var(--dsw-alias-brand-primary);
+        border-top: 0;
+        border-radius: 0 0 16px 16px;
+        background: var(--dsw-alias-bg-layer-1);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+        color: var(--dsw-alias-label-primary);
+        transform-origin: top center;
+        animation: vw-chat-unfold 150ms ease-out;
+      }
+      @keyframes vw-chat-unfold {
+        from { opacity: 0; transform: scaleY(0.9); }
+        to { opacity: 1; transform: scaleY(1); }
+      }
+      .vw-chat-panel-head {
+        display: flex;
+        flex: none;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 10px 9px 12px;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
+      }
+      .vw-chat-panel-heading {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .vw-chat-panel-title {
+        overflow: hidden;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 17px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .vw-chat-panel-hint {
+        color: var(--dsw-alias-label-secondary);
+        font-size: 11px;
+        line-height: 15px;
+      }
+      .vw-chat-panel-close {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        cursor: pointer;
+      }
+      .vw-chat-panel-close:hover {
+        background: var(--dsw-alias-bg-layer-2);
+        color: var(--dsw-alias-label-primary);
+      }
+      .vw-chat-panel-close:focus-visible {
+        outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: 1px;
+      }
+      .vw-chat-messages {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 80px;
+        overflow-y: auto;
+        padding: 10px 12px 12px;
+        box-sizing: border-box;
+        background: transparent;
+        scrollbar-width: thin;
+      }
+      .vw-chat-empty {
+        margin: auto 6px;
+        padding: 12px 0;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 12px;
+        line-height: 1.55;
+        text-align: center;
+      }
+      .vw-chat-msg {
+        max-width: 88%;
+        padding: 6px 10px;
+        border-radius: 11px;
+        font-size: 12px;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .vw-chat-msg.vw-chat-user {
+        align-self: flex-end;
+        border-bottom-right-radius: 3px;
+        background: var(--dsw-alias-brand-primary);
+        color: var(--dsw-alias-label-on-color);
+      }
+      .vw-chat-msg.vw-chat-assistant {
+        align-self: flex-start;
+        border-bottom-left-radius: 3px;
+        background: var(--dsw-alias-bg-layer-2);
+        color: var(--dsw-alias-label-primary);
+      }
+      .vw-chat-busy {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        align-self: flex-start;
+        max-width: 88%;
+        box-sizing: border-box;
+        padding: 5px 10px;
+        border: 1px dashed var(--dsw-alias-border-l2);
+        border-radius: 11px;
+        border-bottom-left-radius: 3px;
+        background: var(--dsw-alias-bg-layer-2);
+        color: var(--dsw-alias-label-secondary);
+        font-size: 11px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .vw-chat-dots {
+        display: inline-flex;
+        gap: 3px;
+        align-items: center;
+      }
+      .vw-chat-dots span {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--dsw-alias-brand-primary);
+        animation: vw-chat-blink 1.1s infinite ease-in-out both;
+      }
+      .vw-chat-dots span:nth-child(2) {
+        animation-delay: 0.16s;
+      }
+      .vw-chat-dots span:nth-child(3) {
+        animation-delay: 0.32s;
+      }
+      @keyframes vw-chat-blink {
+        0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+        40% { opacity: 1; transform: translateY(-1px); }
+      }
+      .vw-chat-error {
+        padding: 2px 2px 0;
+        color: var(--dsw-alias-state-error-primary);
+        font-size: 11px;
+        line-height: 1.45;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .vw-chat-dots span {
+          animation: none;
+          opacity: 0.7;
+        }
+        .vw-chat-composer,
+        .vw-chat-panel {
+          transition: none;
+          animation: none;
+        }
+      }
+      @container (max-width: 560px) {
         .vw-appbar-live {
           display: none;
+        }
+        .vw-appbar-actions .vw-tab-count {
+          display: none;
+        }
+        .vw-appbar-heading {
+          max-width: 110px;
+        }
+      }
+      @container (max-width: 400px) {
+        .vw-appbar {
+          gap: 6px;
+          padding: 6px 8px;
+        }
+        .vw-homebar {
+          gap: 8px;
+          padding: 6px 10px;
+        }
+        .vw-appbar-heading {
+          display: none;
+        }
+        .vw-chat {
+          min-width: 90px;
         }
       }
       .vw-frame {
@@ -594,6 +951,54 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function useLiveView(ownerId, reportPresence = false) {
+      const [live, setLive] = React.useState({ ownerId: '', active: null, command: null, signature: '' })
+
+      React.useEffect(() => {
+        if (typeof ownerId !== 'string' || ownerId === '') return undefined
+        let stopped = false
+        let failed = false
+        let timer
+        let controller
+        const poll = async () => {
+          controller = new AbortController()
+          try {
+            const query = new URLSearchParams({ ownerId })
+            if (reportPresence) query.set('tab', '1')
+            const response = await fetch(`api/viewworker/live?${query.toString()}`, {
+              signal: controller.signal,
+              credentials: 'same-origin',
+              cache: 'no-store',
+            })
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            const body = await response.json()
+            if (stopped) return
+            const active = body && body.ok === true ? normalizeView(body.active) : null
+            const command = body && body.ok === true ? normalizeCommand(body.command) : null
+            const signature = JSON.stringify({ ownerId, active, command })
+            setLive(previous => previous.signature === signature
+              ? previous
+              : { ownerId, active, command, signature })
+            failed = false
+          } catch (error) {
+            if (stopped || (error && error.name === 'AbortError')) return
+            if (!failed) console.warn('[viewworker] could not read live GPP state:', error)
+            failed = true
+          } finally {
+            if (!stopped) timer = setTimeout(() => { void poll() }, failed ? 2000 : LIVE_POLL_MS)
+          }
+        }
+        void poll()
+        return () => {
+          stopped = true
+          if (timer !== undefined) clearTimeout(timer)
+          if (controller !== undefined) controller.abort()
+        }
+      }, [ownerId, reportPresence])
+
+      return live.ownerId === ownerId ? live : { ownerId: '', active: null, command: null }
+    }
+
     function isFreshControl(control) {
       return Date.now() - control.at < FRESH_VIEW_MS
     }
@@ -706,10 +1111,413 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M18 6 6 18' }))
     }
 
+    function GppSendGlyph() {
+      return h('svg', {
+        width: 13,
+        height: 13,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 2.4,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+        focusable: 'false',
+      },
+        h('path', { d: 'M12 19V5' }),
+        h('path', { d: 'm6 11 6-6 6 6' }))
+    }
+
+    function normalizeChatMessage(value, index) {
+      if (!value || typeof value !== 'object') return null
+      if (value.role !== 'user' && value.role !== 'assistant') return null
+      if (typeof value.text !== 'string' || value.text === '') return null
+      const id = typeof value.id === 'string' && value.id !== '' ? value.id : `${value.role}-${index}`
+      return { id, role: value.role, text: value.text }
+    }
+
+    function normalizeChatActivity(value) {
+      if (!value || typeof value !== 'object') return null
+      if (value.kind === 'thinking') return { kind: 'thinking' }
+      if (value.kind === 'tool' && typeof value.tool === 'string') {
+        const tool = value.tool.trim().slice(0, 80)
+        if (tool !== '') return { kind: 'tool', tool }
+      }
+      return null
+    }
+
+    function normalizeChatResponse(body, viewId) {
+      if (!body || body.ok !== true) return null
+      const target = body.target
+      if (!target || typeof target !== 'object' || target.viewId !== viewId) return null
+      if (target.kind !== 'home' && target.kind !== 'app') return null
+      const messages = []
+      if (Array.isArray(body.messages)) {
+        for (let index = 0; index < body.messages.length; index += 1) {
+          const message = normalizeChatMessage(body.messages[index], index)
+          if (message) messages.push(message)
+        }
+      }
+      const busy = body.busy === true
+      const activity = busy ? normalizeChatActivity(body.activity) : null
+      const signature = JSON.stringify({ kind: target.kind, title: target.title, messages, busy, activity })
+      return {
+        kind: target.kind,
+        title: typeof target.title === 'string' ? target.title : '',
+        messages,
+        busy,
+        activity,
+        ready: body.ready === true,
+        signature,
+      }
+    }
+
+    // The input watermark doubles as a tiny progress surface. Idle text explains
+    // what the dialog can do; while the AI is preparing, receiving, thinking or
+    // operating the page it becomes a short blue reminder instead.
+    function resolveChatPlaceholder(t, kind, state) {
+      const idle = t(kind === 'app' ? 'chatPlaceholderApp' : 'chatPlaceholderHome')
+      if (!state || typeof state !== 'object') return { text: idle, ai: false }
+      if (state.preparing === true) return { text: t('chatAiHintPreparing'), ai: true }
+      if (state.busy === true) {
+        return {
+          text: t(state.activity && state.activity.kind === 'tool' ? 'chatAiHintTool' : 'chatAiHintThinking'),
+          ai: true,
+        }
+      }
+      if (state.sending === true || state.pending === true) {
+        return { text: t('chatAiHintSending'), ai: true }
+      }
+      return { text: idle, ai: false }
+    }
+
+    // The backend keeps the stored transcript for context and reply matching.
+    // The title-bar dialog is only a compact command box, so render the latest
+    // question together with its final answer instead of replaying old rounds.
+    function latestChatRound(messages) {
+      if (!Array.isArray(messages) || messages.length === 0) return []
+      let userIndex = messages.length - 1
+      while (userIndex >= 0 && (!messages[userIndex] || messages[userIndex].role !== 'user')) userIndex -= 1
+      if (userIndex < 0) return []
+      const question = messages[userIndex]
+      for (let index = messages.length - 1; index > userIndex; index -= 1) {
+        if (messages[index] && messages[index].role === 'assistant') return [question, messages[index]]
+      }
+      return [question]
+    }
+
+    // A just-sent question replaces the visible round immediately. Once the
+    // server transcript contains it, the helper above shows the same question
+    // in place, followed by the answer when it arrives.
+    function visibleChatMessages(messages, pending) {
+      if (Array.isArray(pending) && pending.length > 0) {
+        const latest = pending[pending.length - 1]
+        return [{ key: latest.localId, role: 'user', text: latest.text, pending: true }]
+      }
+      return latestChatRound(messages).map(message =>
+        ({ key: message.id, role: message.role, text: message.text, pending: false }))
+    }
+
+    // The title bar reads the transcript of the AI that currently owns this page.
+    // Polling is deliberately independent from the iframe so the dialog can send
+    // a message before the embedded app has finished loading.
+    function useGppChat(ownerId, viewId, fast, revision) {
+      const key = `${ownerId}\n${viewId}`
+      const blank = { key: '', messages: [], busy: false, activity: null, ready: false, loaded: false, failed: false, signature: '' }
+      const [chat, setChat] = React.useState(blank)
+
+      React.useEffect(() => {
+        if (ownerId === '' || viewId === '') return undefined
+        let stopped = false
+        let timer
+        let controller
+        let failures = 0
+        setChat(previous => previous.key === key ? previous : { ...blank, key })
+        const poll = async () => {
+          controller = new AbortController()
+          let parsed = null
+          let delay = CHAT_IDLE_MS
+          try {
+            const query = new URLSearchParams({ ownerId, viewId })
+            const response = await fetch(`api/viewworker/chat?${query.toString()}`, {
+              signal: controller.signal,
+              credentials: 'same-origin',
+              cache: 'no-store',
+            })
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            parsed = normalizeChatResponse(await response.json(), viewId)
+            if (!parsed) throw new Error('invalid GPP chat response')
+            if (stopped) return
+            failures = 0
+            setChat(previous => previous.key === key && previous.signature === parsed.signature
+              ? (previous.failed || !previous.loaded ? { ...previous, loaded: true, failed: false } : previous)
+              : { ...blank, key, ...parsed, loaded: true })
+            delay = fast || parsed.busy ? CHAT_ACTIVE_MS : CHAT_IDLE_MS
+          } catch (error) {
+            if (stopped || (error && error.name === 'AbortError')) return
+            if (failures === 0) console.warn('[viewworker] could not read the GPP conversation:', error)
+            failures += 1
+            setChat(previous => previous.key === key ? { ...previous, failed: true } : previous)
+            delay = 1800
+          } finally {
+            if (!stopped) timer = setTimeout(() => { void poll() }, delay)
+          }
+        }
+        void poll()
+        return () => {
+          stopped = true
+          if (timer !== undefined) clearTimeout(timer)
+          if (controller !== undefined) controller.abort()
+        }
+      }, [ownerId, viewId, fast, revision])
+
+      return chat.key === key ? chat : { ...blank, key }
+    }
+
+    function GppChatDock(props) {
+      const t = typeof props.t === 'function' ? props.t : key => key
+      const ownerId = props.ownerId
+      const viewId = props.viewId
+      const kind = props.kind === 'app' ? 'app' : 'home'
+      const title = typeof props.title === 'string' ? props.title : ''
+      const disabled = props.disabled === true
+      const [draft, setDraft] = React.useState('')
+      const [sending, setSending] = React.useState(false)
+      const [open, setOpen] = React.useState(false)
+      const [localError, setLocalError] = React.useState('')
+      const [optimistics, setOptimistics] = React.useState([])
+      const [revision, setRevision] = React.useState(0)
+      const mounted = React.useRef(true)
+      const rootRef = React.useRef(null)
+      const listRef = React.useRef(null)
+      const inputRef = React.useRef(null)
+      const awaitingReplyRef = React.useRef(false)
+
+      const chat = useGppChat(ownerId, viewId, sending || optimistics.length > 0, revision)
+      const pending = optimistics.filter(item =>
+        !chat.messages.slice(item.baseline).some(message => message.role === 'user' && message.text === item.text))
+
+      React.useEffect(() => {
+        mounted.current = true
+        return () => { mounted.current = false }
+      }, [])
+
+      React.useEffect(() => {
+        if (!open) return undefined
+        const onPointerDown = (event) => {
+          const root = rootRef.current
+          if (root && event.target && !root.contains(event.target)) setOpen(false)
+        }
+        // Clicks inside the sandboxed GPP iframe do not reach this document's
+        // pointer handler. Losing focus to the frame (or any interaction event
+        // reported by the frame) collapses the popover so it never blocks the app.
+        const onWindowBlur = () => setOpen(false)
+        const onFrameEvent = (event) => {
+          const message = event.data
+          if (message && message.__viewworker === true && message.kind === 'events') setOpen(false)
+        }
+        document.addEventListener('pointerdown', onPointerDown, true)
+        window.addEventListener('blur', onWindowBlur)
+        window.addEventListener('message', onFrameEvent)
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true)
+          window.removeEventListener('blur', onWindowBlur)
+          window.removeEventListener('message', onFrameEvent)
+        }
+      }, [open])
+
+      // Once a reply to an open dialog finishes, leave enough time to read the
+      // short answer and then tuck the panel away. A follow-up draft, an error,
+      // or a manual close/reopen cancels or re-arms this timer naturally.
+      React.useEffect(() => {
+        if (!open) {
+          awaitingReplyRef.current = false
+          return undefined
+        }
+        if (sending || chat.busy || pending.length > 0) {
+          awaitingReplyRef.current = true
+          return undefined
+        }
+        if (!awaitingReplyRef.current || !chat.loaded || chat.failed) return undefined
+        awaitingReplyRef.current = false
+        if (draft.trim() !== '' || localError !== '') return undefined
+        const timer = setTimeout(() => {
+          if (mounted.current) setOpen(false)
+        }, CHAT_AUTO_COLLAPSE_MS)
+        return () => clearTimeout(timer)
+      }, [open, sending, chat.busy, chat.loaded, chat.failed, pending.length, draft, localError])
+
+      React.useEffect(() => {
+        if (!open && inputRef.current && document.activeElement === inputRef.current) inputRef.current.blur()
+      }, [open])
+
+      React.useEffect(() => {
+        if (open && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
+      }, [open, chat.messages, pending.length, sending, chat.busy, chat.activity, localError])
+
+      React.useEffect(() => {
+        if (optimistics.length === 0 || chat.messages.length === 0) return
+        setOptimistics((items) => {
+          const next = items.filter(item =>
+            !chat.messages.slice(item.baseline).some(message => message.role === 'user' && message.text === item.text))
+          return next.length === items.length ? items : next
+        })
+      }, [chat.messages, optimistics])
+
+      const submit = async (event) => {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault()
+        const text = draft.trim()
+        if (text === '' || sending || disabled || !chat.loaded) return
+        const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`
+        const optimistic = { localId, text, baseline: chat.messages.length }
+        setOpen(true)
+        setSending(true)
+        setLocalError('')
+        setOptimistics(items => [...items, optimistic])
+        try {
+          const response = await fetch('api/viewworker/chat', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            cache: 'no-store',
+            body: JSON.stringify({ ownerId, viewId, text }),
+          })
+          let body = null
+          try { body = await response.json() } catch { body = null }
+          if (!response.ok || !body || body.accepted !== true) throw new Error('GPP AI message was not accepted')
+          if (!mounted.current) return
+          setDraft('')
+          setRevision(value => value + 1)
+        } catch (error) {
+          if (!mounted.current) return
+          console.warn('[viewworker] could not send the GPP AI message:', error)
+          setOptimistics(items => items.filter(item => item.localId !== localId))
+          setLocalError(t('chatSendFailed'))
+        } finally {
+          if (mounted.current) setSending(false)
+        }
+      }
+
+      const chatPlaceholder = resolveChatPlaceholder(t, kind, {
+        preparing: !chat.loaded && !chat.failed,
+        busy: chat.loaded && chat.busy,
+        activity: chat.activity,
+        sending,
+        pending: pending.length > 0,
+      })
+      const panelId = `vw-chat-panel-${viewId}`
+      const shownMessages = visibleChatMessages(chat.messages, pending)
+      const empty = chat.loaded && !chat.failed && !chat.busy && !sending
+        && chat.messages.length === 0 && pending.length === 0
+      const showBusy = chat.loaded && (sending || chat.busy || pending.length > 0)
+      const busyLabel = chat.activity && chat.activity.kind === 'tool'
+        ? t('chatUsingTool', { tool: chat.activity.tool })
+        : t('chatThinking')
+
+      return h('div', {
+        className: open ? 'vw-chat vw-chat-expanded' : 'vw-chat',
+        'data-expanded': open ? 'true' : 'false',
+        ref: rootRef,
+        onKeyDown: (event) => {
+          if (event.key === 'Escape' && open) {
+            event.stopPropagation()
+            setOpen(false)
+          }
+        },
+      },
+      h('form', { className: 'vw-chat-composer', onSubmit: submit },
+        h('input', {
+          type: 'text',
+          className: chatPlaceholder.ai ? 'vw-chat-input vw-chat-ai-hint' : 'vw-chat-input',
+          ref: inputRef,
+          value: draft,
+          maxLength: 4000,
+          autoComplete: 'off',
+          spellCheck: false,
+          placeholder: chatPlaceholder.text,
+          'aria-label': chatPlaceholder.text,
+          'data-ai-hint': chatPlaceholder.ai ? 'true' : undefined,
+          'aria-expanded': open ? 'true' : 'false',
+          'aria-controls': panelId,
+          disabled,
+          onFocus: () => setOpen(true),
+          onClick: () => setOpen(true),
+          onChange: (event) => {
+            setDraft(event.target.value)
+            if (localError !== '') setLocalError('')
+          },
+        }),
+        h('button', {
+          type: 'submit',
+          className: 'vw-chat-send',
+          disabled: disabled || sending || !chat.loaded || draft.trim() === '',
+          'aria-label': t('chatSend'),
+          title: t('chatSend'),
+        }, h(GppSendGlyph))),
+      open
+        ? h('div', {
+          className: 'vw-chat-panel',
+          id: panelId,
+          role: 'dialog',
+          'aria-label': t('chatDialogLabel'),
+        },
+        h('div', { className: 'vw-chat-panel-head' },
+          h('div', { className: 'vw-chat-panel-heading' },
+            h('div', { className: 'vw-chat-panel-title' }, kind === 'app' ? t('chatTitleApp', { title }) : t('chatTitleHome')),
+            h('div', { className: 'vw-chat-panel-hint' }, t(kind === 'app' ? 'chatHintApp' : 'chatHintHome'))),
+          h('button', {
+            type: 'button',
+            className: 'vw-chat-panel-close',
+            'aria-label': t('chatClose'),
+            title: t('chatClose'),
+            onClick: () => setOpen(false),
+          }, h(GppCloseGlyph))),
+        h('div', {
+          className: 'vw-chat-messages',
+          ref: listRef,
+          role: 'log',
+          'aria-live': 'polite',
+          'aria-label': t('chatDialogLabel'),
+        },
+        empty
+          ? h('div', { className: 'vw-chat-empty' },
+            kind === 'app' ? t('chatEmptyApp', { title }) : t('chatEmptyHome'))
+          : null,
+        shownMessages.map(message => h('div', {
+          key: message.key,
+          className: message.role === 'user' ? 'vw-chat-msg vw-chat-user' : 'vw-chat-msg vw-chat-assistant',
+          'data-role': message.role,
+          ...(message.pending ? { 'data-pending': 'true' } : {}),
+        }, message.text)),
+        showBusy
+          ? h('div', {
+            className: 'vw-chat-busy',
+            role: 'status',
+            'data-activity': chat.activity && chat.activity.kind === 'tool' ? 'tool' : 'thinking',
+          },
+            h('span', { className: 'vw-chat-dots', 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
+            h('span', null, busyLabel))
+          : null,
+        !chat.loaded && !chat.failed
+          ? h('div', { className: 'vw-chat-empty', role: 'status' }, t('chatPreparing'))
+          : null,
+        chat.failed
+          ? h('div', { className: 'vw-chat-error', role: 'status' }, t('chatReadFailed'))
+          : null,
+        localError !== ''
+          ? h('div', { className: 'vw-chat-error', role: 'alert' }, localError)
+          : null))
+        : null)
+    }
+
     function ViewWorkerTab(props) {
       const t = typeof props.t === 'function' ? props.t : key => key
-      const view = normalizeView(props.useProjection('viewworker'))
-      const command = normalizeCommand(props.useProjection('viewworkerCommand'))
+      const projectedView = normalizeView(props.useProjection('viewworker'))
+      const projectedCommand = normalizeCommand(props.useProjection('viewworkerCommand'))
+      const ownerId = typeof props.sessionId === 'string' && props.sessionId !== '' ? props.sessionId : ''
+      const live = useLiveView(ownerId, true)
+      const view = live.active ?? projectedView
+      const command = live.command ?? projectedCommand
       const loadKey = view === null ? '' : `${view.viewId}:${view.renderId}:${view.stamp}`
 
       const [frameState, setFrameState] = React.useState({ key: '', status: 'idle', html: '', gpp: null })
@@ -718,6 +1526,21 @@ window.__ModuleLoader__.load({
       const [reloadToken, setReloadToken] = React.useState(0)
       const [returning, setReturning] = React.useState(false)
       const frameRef = React.useRef(null)
+
+      React.useEffect(() => {
+        if (ownerId === '' || view === null) return undefined
+        const url = 'api/viewworker/presence'
+        const report = (open) => fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
+          cache: 'no-store',
+          keepalive: true,
+          body: JSON.stringify({ viewId: view.viewId, open }),
+        }).catch(() => {})
+        void report(true)
+        return () => { void report(false) }
+      }, [ownerId, view === null ? '' : view.viewId])
 
       React.useEffect(() => {
         setReady(false)
@@ -879,6 +1702,15 @@ window.__ModuleLoader__.load({
         }, appIcon),
         h('div', { className: 'vw-appbar-heading' },
           h('div', { className: 'vw-appbar-title', title: appTitle }, appTitle)),
+        h(GppChatDock, {
+          key: `chat-${view.viewId}`,
+          t,
+          ownerId,
+          viewId: view.viewId,
+          kind: 'app',
+          title: appTitle,
+          disabled: returning,
+        }),
         h('div', { className: 'vw-appbar-actions' },
           h('span', { className: 'vw-appbar-live', role: 'status' },
             h('span', {
@@ -898,7 +1730,24 @@ window.__ModuleLoader__.load({
             title: t('closeApp'),
           }, h(GppCloseGlyph))))
         : isGppHome
-          ? null
+          ? h('div', {
+            className: 'vw-homebar',
+            role: 'toolbar',
+            'aria-label': t('gppHomeBar'),
+            'data-gpp-homebar': view.viewId,
+          },
+          h('span', { className: 'vw-homebar-brand' },
+            h(ViewWorkerGlyph, { size: 18, className: 'vw-glyph' }),
+            h('span', null, 'GPP')),
+          h(GppChatDock, {
+            key: `chat-${view.viewId}`,
+            t,
+            ownerId,
+            viewId: view.viewId,
+            kind: 'home',
+            title: 'GPP',
+            disabled: false,
+          }))
           : h('div', { className: 'vw-tab-header' },
             h('span', {
               className: ready && visibleFrame.status === 'ready' ? 'vw-dot vw-dot-live' : 'vw-dot',
@@ -941,9 +1790,11 @@ window.__ModuleLoader__.load({
 
       return function ViewWorkerDock(props) {
         const t = typeof props.t === 'function' ? props.t : key => key
-        const view = normalizeView(props.useProjection('viewworker'))
+        const projectedView = normalizeView(props.useProjection('viewworker'))
         const control = normalizeControl(props.useProjection('viewworkerControl'))
         const sessionId = typeof props.sessionId === 'string' && props.sessionId !== '' ? props.sessionId : 'global'
+        const live = useLiveView(sessionId)
+        const view = live.active ?? projectedView
 
         const isSidebarCollapsed = () => {
           try {

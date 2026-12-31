@@ -39,7 +39,8 @@
     "icon.svg",
     "docs/screenshots/*.png",
     "apps/*.md",
-    "system/*.md"
+    "system/*.md",
+    "runtime/*.html"
   ],
   "dsh": {
     "bundle": {

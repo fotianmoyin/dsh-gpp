@@ -1,0 +1,1733 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 画板</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f4f0e9;
+    --panel: #fffdf8;
+    --panel-soft: #f8f2e7;
+    --ink: #1f242b;
+    --muted: #6f7682;
+    --line: #e6dccd;
+    --accent: #e26d3c;
+    --accent-soft: rgba(226, 109, 60, 0.12);
+    --marker: #ff3d6e;
+    --board-edge: #e8dfd2;
+    --desk: #242b35;
+    --desk-soft: #303945;
+    --desk-line: #495463;
+    --desk-ink: #f1f5fa;
+    --desk-muted: #aeb8c6;
+    --desk-accent: #ff9b6a;
+    --canvas-edge: #10151c;
+    --canvas-highlight: rgba(255, 255, 255, 0.14);
+    --shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #14171c;
+      --panel: #1c2027;
+      --panel-soft: #232832;
+      --ink: #eef2f6;
+      --muted: #9ca5b2;
+      --line: #323a45;
+      --accent: #ff8a57;
+      --accent-soft: rgba(255, 138, 87, 0.14);
+      --marker: #ff5a82;
+      --board-edge: #3a3f48;
+      --desk: #171d25;
+      --desk-soft: #232c37;
+      --desk-line: #384453;
+      --desk-ink: #f1f5fa;
+      --desk-muted: #a7b3c2;
+      --desk-accent: #ff9b6a;
+      --canvas-edge: #05070a;
+      --canvas-highlight: rgba(255, 255, 255, 0.10);
+      --shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 15% 0%, var(--accent-soft), transparent 32rem),
+      var(--page);
+    color: var(--ink);
+    font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  button { font: inherit; }
+  [hidden] { display: none !important; }
+  .workspace {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+  }
+  .home-view {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 18px 22px;
+    background:
+      radial-gradient(circle at 0% 0%, rgba(255, 155, 106, 0.14), transparent 24rem),
+      var(--desk);
+    color: var(--desk-ink);
+  }
+  .home-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .home-title { margin: 0; font-size: 24px; line-height: 1.2; color: var(--desk-ink); }
+  .home-subtitle { margin: 6px 0 0; max-width: 34ch; color: var(--desk-muted); font-size: 12px; }
+  .home-new {
+    flex: none;
+    padding: 10px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .home-new:hover { filter: brightness(1.06); }
+  .home-new:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .home-flash {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border: 1px solid rgba(84, 212, 156, 0.32);
+    border-radius: 12px;
+    background: rgba(84, 212, 156, 0.14);
+    color: #c9f7df;
+    font-size: 12px;
+  }
+  .home-flash.error {
+    border-color: rgba(255, 120, 120, 0.34);
+    background: rgba(255, 120, 120, 0.14);
+    color: #ffd4d4;
+  }
+  .home-section { margin-top: 22px; }
+  .home-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .home-section-title { margin: 0; font-size: 15px; color: var(--desk-ink); }
+  .home-section-meta { color: var(--desk-muted); font-size: 11px; }
+  .current-card {
+    display: grid;
+    grid-template-columns: minmax(92px, 132px) minmax(0, 1fr);
+    gap: 14px;
+    align-items: end;
+    padding: 12px;
+    border: 1px solid var(--desk-line);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .art-preview {
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    background: #fffdf8;
+  }
+  .art-preview svg { display: block; width: 100%; height: 100%; }
+  .current-preview { width: 100%; aspect-ratio: 3 / 4; }
+  .current-copy { min-width: 0; }
+  .current-copy p { margin: 0 0 12px; color: var(--desk-muted); font-size: 12px; }
+  .home-secondary {
+    padding: 8px 14px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+    color: var(--desk-ink);
+    cursor: pointer;
+  }
+  .home-secondary:hover { border-color: var(--desk-accent); color: #fff; }
+  .home-secondary:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  .works-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    gap: 12px;
+  }
+  .work-card {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--desk-line);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .work-preview { aspect-ratio: 3 / 4; }
+  .work-title {
+    margin: 8px 0 0;
+    overflow: hidden;
+    color: var(--desk-ink);
+    font-size: 12px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .work-date { margin: 2px 0 0; color: var(--desk-muted); font-size: 11px; }
+  .home-empty {
+    margin: 0;
+    padding: 18px;
+    border: 1px dashed var(--desk-line);
+    border-radius: 14px;
+    color: var(--desk-muted);
+    font-size: 12px;
+    text-align: center;
+  }
+  .canvas-view {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .canvas-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .canvas-action {
+    padding: 6px 12px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+    color: var(--desk-ink);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .canvas-action:hover { border-color: var(--desk-accent); }
+  .canvas-action:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  .canvas-action.primary { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
+  .canvas-action:disabled { opacity: 0.55; cursor: default; }
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(5, 8, 12, 0.62);
+  }
+  .modal-card {
+    width: min(100%, 360px);
+    padding: 20px;
+    border-radius: 20px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+  .modal-card h2 { margin: 0 0 8px; font-size: 18px; }
+  .modal-card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .modal-button {
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel-soft);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .modal-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .modal-button.danger { border-color: transparent; background: var(--accent); color: #fff; font-weight: 700; }
+  .status {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 320px;
+    padding: 3px 9px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+    color: var(--desk-muted);
+    font-size: 11px;
+    line-height: 1.5;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .view-badge {
+    flex: none;
+    min-width: 44px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    padding: 3px 9px;
+    background: transparent;
+    color: var(--desk-muted);
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .view-badge:hover { border-color: var(--desk-accent); color: var(--desk-ink); }
+  .view-badge:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  .studio {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background:
+      radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.06), transparent 26rem),
+      var(--desk);
+    box-shadow: none;
+  }
+  .studio-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 14px 10px;
+  }
+  .art-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+    color: var(--desk-muted);
+    font-size: 12px;
+  }
+  .art-meta strong { color: var(--desk-ink); }
+  .ai-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--desk-accent);
+    box-shadow: 0 0 0 4px rgba(255, 155, 106, 0.16);
+  }
+  .count { color: var(--desk-muted); }
+  .mark-row {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px 12px;
+    flex-wrap: nowrap;
+  }
+  .tool-switch {
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+  }
+  .tool-button {
+    border: 0;
+    border-radius: 999px;
+    padding: 5px 10px;
+    background: transparent;
+    color: var(--desk-muted);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tool-button[aria-pressed="true"] {
+    background: var(--desk-ink);
+    color: var(--desk);
+  }
+  .tool-button:hover { color: var(--desk-ink); }
+  .tool-button[aria-pressed="true"]:hover { color: var(--desk); }
+  .tool-button:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  .marker-chip {
+    display: inline-flex;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: 7px;
+    min-width: 0;
+    padding: 7px 11px;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    background: var(--desk-soft);
+    color: var(--desk-muted);
+    font-size: 12px;
+  }
+  .marker-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mark-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--marker);
+    box-shadow: 0 0 0 3px rgba(255, 61, 110, 0.15);
+    flex: none;
+  }
+  .clear-button {
+    flex: none;
+    border: 1px solid var(--desk-line);
+    border-radius: 999px;
+    padding: 7px 12px;
+    background: transparent;
+    color: var(--desk-ink);
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .clear-button:hover { border-color: var(--desk-accent); color: var(--desk-accent); }
+  .clear-button:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  .board-frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: #fffdf8;
+    box-shadow: none;
+  }
+  #boardSvg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #boardSvg[data-tool="move"] { cursor: grab; }
+  #boardSvg.panning { cursor: grabbing; }
+  .ai-shape-new { animation: ai-reveal 0.44s ease-out both; }
+  @keyframes ai-reveal {
+    from { opacity: 0; filter: blur(3px); }
+    to { opacity: 1; filter: blur(0); }
+  }
+  @media (max-width: 620px) {
+    .home-view { padding: 14px 12px 18px; }
+    .current-card { grid-template-columns: 96px minmax(0, 1fr); }
+    .works-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+    .studio-bar { padding: 8px 10px; }
+    .mark-row { padding: 8px 10px 10px; }
+    .status { max-width: 200px; }
+  }
+</style>
+</head>
+<body>
+<main class="workspace">
+  <section id="homeView" class="home-view" aria-labelledby="homeTitle">
+    <header class="home-head">
+      <div>
+        <h2 id="homeTitle" class="home-title">我的画作</h2>
+        <p class="home-subtitle">AI 负责绘制；保存图片后，画作会出现在这里。</p>
+      </div>
+      <button id="newCanvasButton" class="home-new" type="button">＋ 新建画作</button>
+    </header>
+    <p id="flashMessage" class="home-flash" role="status" hidden></p>
+    <section class="home-section" aria-labelledby="currentSectionTitle">
+      <div class="home-section-head">
+        <h3 id="currentSectionTitle" class="home-section-title">当前画布</h3>
+        <span id="currentMeta" class="home-section-meta"></span>
+      </div>
+      <div class="current-card">
+        <div id="currentPreview" class="art-preview current-preview" role="img" aria-label="当前画布预览"></div>
+        <div class="current-copy">
+          <p>继续当前画布，或新建一幅空白画布交给 AI 绘制。</p>
+          <button id="continueButton" class="home-secondary" type="button">继续绘制</button>
+        </div>
+      </div>
+    </section>
+    <section class="home-section" aria-labelledby="worksSectionTitle">
+      <div class="home-section-head">
+        <h3 id="worksSectionTitle" class="home-section-title">已保存的画作</h3>
+        <span id="worksCount" class="home-section-meta"></span>
+      </div>
+      <div id="worksGrid" class="works-grid"></div>
+      <p id="worksEmpty" class="home-empty" hidden>还没有保存的画作。打开画布并点击“保存图片”后，它会出现在这里。</p>
+    </section>
+  </section>
+
+  <section id="canvasView" class="canvas-view" hidden>
+  <section class="studio" aria-label="AI 画布">
+    <div class="studio-bar">
+      <div class="art-meta">
+        <span class="ai-pulse" aria-hidden="true"></span>
+        <strong>AI 画作</strong>
+        <span id="shapeCount" class="count"></span>
+        <span id="status" class="status" role="status" aria-live="polite">AI 画作已就绪</span>
+        <button id="viewBadge" class="view-badge" type="button" title="点击重置缩放和位置" aria-label="当前缩放 100%，点击重置视图">100%</button>
+      </div>
+      <div class="canvas-actions">
+        <button id="homeButton" class="canvas-action" type="button">首页</button>
+        <button id="saveImageButton" class="canvas-action primary" type="button">保存图片</button>
+      </div>
+    </div>
+
+    <div class="board-frame">
+      <svg id="boardSvg" viewBox="0 0 900 1200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="AI 画布">
+        <defs>
+          <linearGradient id="gpp-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8f3ff"/>
+            <stop offset="1" stop-color="#f8ecdf"/>
+          </linearGradient>
+          <radialGradient id="gpp-sun" cx="38%" cy="38%" r="74%">
+            <stop offset="0" stop-color="#ffe7a4"/>
+            <stop offset="1" stop-color="#ff9b42"/>
+          </radialGradient>
+        </defs>
+        <g id="worldLayer" pointer-events="none">
+          <g id="artworkLayer" pointer-events="none"></g>
+          <g id="annotationLayer" pointer-events="none"></g>
+        </g>
+        <rect id="hitArea" x="0" y="0" width="900" height="1200" fill="transparent" pointer-events="all"></rect>
+      </svg>
+    </div>
+
+    <div class="mark-row">
+      <div class="tool-switch" role="group" aria-label="画布工具">
+        <button id="markTool" class="tool-button" type="button" aria-pressed="true">标记</button>
+        <button id="moveTool" class="tool-button" type="button" aria-pressed="false">移动</button>
+      </div>
+      <span class="marker-chip"><span class="mark-dot" aria-hidden="true"></span><span id="toolHint" class="marker-text">标记笔 · 圈出需要修改的区域</span></span>
+      <button id="clearMarks" class="clear-button" type="button">清除标记</button>
+    </div>
+  </section>
+  </section>
+</main>
+<div id="newCanvasModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="newCanvasTitle" hidden>
+  <div class="modal-card">
+    <h2 id="newCanvasTitle">新建空白画布？</h2>
+    <p>当前画布上的画作不会进入“已保存的画作”；如果需要保留，请先点击“保存图片”。</p>
+    <div class="modal-actions">
+      <button id="newCanvasCancel" class="modal-button" type="button">留在当前画布</button>
+      <button id="newCanvasConfirm" class="modal-button danger" type="button">新建空白画布</button>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    // APP_DATA_START
+    var INJECTED_ARTWORK = /*__GPP_DATA_START__:artwork*/null/*__GPP_DATA_END__:artwork*/;
+    var INJECTED_WORKS = /*__GPP_DATA_START__:works*/[]/*__GPP_DATA_END__:works*/;
+    var INJECTED_FLASH = /*__GPP_DATA_START__:flash*/null/*__GPP_DATA_END__:flash*/;
+    var INITIAL_PAGE = /*__GPP_DATA_START__:initialPage*/'home'/*__GPP_DATA_END__:initialPage*/;
+    // APP_DATA_END
+
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var VIEW_W = 900;
+    var VIEW_H = 1200;
+    var MAX_SHAPES = 180;
+    var MAX_ANNOTATIONS = 60;
+    var MARKER_COLOR = '#ff3d6e';
+
+    var DEFAULT_ARTWORK = [
+      { id: 'sky', type: 'rect', x: 0, y: 0, width: 900, height: 1200, fill: 'url(#gpp-sky)' },
+      { id: 'sun-halo', type: 'circle', cx: 700, cy: 220, r: 130, fill: '#ffcf8a', opacity: 0.28 },
+      { id: 'sun', type: 'circle', cx: 700, cy: 220, r: 88, fill: 'url(#gpp-sun)' },
+      { id: 'cloud-a', type: 'path', d: 'M92 239 C92 219 110 202 132 202 C138 184 157 172 178 172 C196 172 212 183 219 199 C239 195 260 208 262 228 C276 231 286 241 286 251 L92 251 Z', fill: 'rgba(255, 255, 255, 0.76)' },
+      { id: 'cloud-b', type: 'path', d: 'M500 172 C506 156 522 145 540 145 C551 131 570 123 589 123 C612 123 631 139 638 160 C659 158 677 173 680 192 L500 192 Z', fill: 'rgba(255, 255, 255, 0.62)' },
+      { id: 'birds', type: 'path', d: 'M310 382 C320 372 330 372 340 382 C350 372 360 372 370 382 M400 352 C407 345 414 345 421 352 C428 345 435 345 442 352', fill: 'none', stroke: '#455a75', strokeWidth: 3, opacity: 0.62 },
+      { id: 'slogan', type: 'text', x: 450, y: 112, text: '我爱GPP', fontSize: 58, fontWeight: '800', textAnchor: 'middle', fill: '#c81e1e', stroke: '#fff7e6', strokeWidth: 4, fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif' },
+      { id: 'mountains-far', type: 'path', d: 'M0 840 L132 680 L232 780 L374 630 L498 800 L642 680 L772 820 L900 720 L900 1200 L0 1200 Z', fill: '#a9c2dc', opacity: 0.72 },
+      { id: 'mountains-near', type: 'path', d: 'M0 960 L160 820 L312 930 L482 790 L628 970 L760 850 L900 970 L900 1200 L0 1200 Z', fill: '#7892b2', opacity: 0.85 },
+      { id: 'hills-mid', type: 'path', d: 'M0 1010 C150 940 300 965 444 1005 C600 1048 744 975 900 1010 L900 1200 L0 1200 Z', fill: '#8ab89b' },
+      { id: 'hills-front', type: 'path', d: 'M0 1110 C160 1058 320 1080 482 1110 C640 1140 770 1085 900 1105 L900 1200 L0 1200 Z', fill: '#5e9d79' },
+      { id: 'tree-shadow', type: 'ellipse', cx: 228, cy: 1138, rx: 86, ry: 14, fill: 'rgba(30, 80, 50, 0.18)' },
+      { id: 'tree-trunk', type: 'rect', x: 208, y: 990, width: 22, height: 132, rx: 7, fill: '#6b4a36' },
+      { id: 'tree-crown-back', type: 'circle', cx: 222, cy: 954, r: 72, fill: '#3f8f68' },
+      { id: 'tree-crown-left', type: 'circle', cx: 178, cy: 986, r: 48, fill: '#4da477' },
+      { id: 'tree-crown-right', type: 'circle', cx: 270, cy: 986, r: 52, fill: '#2e7c59' },
+      { id: 'house-shadow', type: 'ellipse', cx: 714, cy: 1138, rx: 102, ry: 14, fill: 'rgba(70, 55, 40, 0.18)' },
+      { id: 'house-chimney', type: 'rect', x: 752, y: 918, width: 20, height: 56, fill: '#9c6a47' },
+      { id: 'house-body', type: 'rect', x: 648, y: 974, width: 130, height: 134, rx: 8, fill: '#f7e2bd', stroke: '#a77a4e', strokeWidth: 4 },
+      { id: 'house-roof', type: 'path', d: 'M622 980 L714 908 L806 980 Z', fill: '#c75f47', stroke: '#8b3d2f', strokeWidth: 3 },
+      { id: 'house-door', type: 'rect', x: 700, y: 1032, width: 36, height: 76, rx: 4, fill: '#8a5b3d' },
+      { id: 'house-window', type: 'rect', x: 750, y: 1022, width: 32, height: 32, rx: 3, fill: '#a8d7f2', stroke: '#7d593c', strokeWidth: 3 }
+    ];
+
+    var boardSvg = document.getElementById('boardSvg');
+    var worldLayer = document.getElementById('worldLayer');
+    var artworkLayer = document.getElementById('artworkLayer');
+    var annotationLayer = document.getElementById('annotationLayer');
+    var statusEl = document.getElementById('status');
+    var shapeCountEl = document.getElementById('shapeCount');
+    var viewBadge = document.getElementById('viewBadge');
+    var markToolButton = document.getElementById('markTool');
+    var moveToolButton = document.getElementById('moveTool');
+    var toolHint = document.getElementById('toolHint');
+    var clearMarksButton = document.getElementById('clearMarks');
+    var homeView = document.getElementById('homeView');
+    var canvasView = document.getElementById('canvasView');
+    var currentPreview = document.getElementById('currentPreview');
+    var currentMeta = document.getElementById('currentMeta');
+    var worksGrid = document.getElementById('worksGrid');
+    var worksCount = document.getElementById('worksCount');
+    var worksEmpty = document.getElementById('worksEmpty');
+    var flashMessage = document.getElementById('flashMessage');
+    var newCanvasButton = document.getElementById('newCanvasButton');
+    var continueButton = document.getElementById('continueButton');
+    var homeButton = document.getElementById('homeButton');
+    var saveImageButton = document.getElementById('saveImageButton');
+    var newCanvasModal = document.getElementById('newCanvasModal');
+    var newCanvasCancel = document.getElementById('newCanvasCancel');
+    var newCanvasConfirm = document.getElementById('newCanvasConfirm');
+
+    var MIN_SCALE = 0.25;
+    var MAX_SCALE = 5;
+    var state = {
+      artwork: [],
+      works: [],
+      annotations: [],
+      status: 'AI 画作已就绪',
+      flash: null,
+      drawing: null,
+      markSerial: 0,
+      shapeSerial: 0,
+      tool: 'mark',
+      screen: 'home',
+      saving: false,
+      view: { scale: 1, tx: 0, ty: 0 }
+    };
+    var touches = new Map();
+    var panState = null;
+    var pinchState = null;
+    var suppressTouchMark = false;
+    var viewEmitTimer = 0;
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function finiteNumber(value) {
+      if (typeof value === 'number' && isFinite(value)) return value;
+      if (typeof value === 'string' && value.trim() !== '') {
+        var parsed = Number(value);
+        if (isFinite(parsed)) return parsed;
+      }
+      return null;
+    }
+
+    function cleanPaint(value) {
+      if (typeof value !== 'string') return null;
+      var text = value.trim();
+      if (text === '') return null;
+      if (/^(?:#[0-9a-fA-F]{3,8}|none|transparent|currentColor)$/i.test(text)) return text;
+      if (/^[a-zA-Z]+$/.test(text)) return text;
+      if (/^(?:rgb|rgba|hsl|hsla)\([0-9a-zA-Z.,%\s+\-/]+\)$/.test(text)) return text;
+      if (/^url\(#[-a-zA-Z0-9_]+\)$/.test(text)) return text;
+      return null;
+    }
+
+    function normalizeShapes(value, options) {
+      if (!Array.isArray(value)) throw new Error('artwork 必须是形状数组');
+      if (value.length > MAX_SHAPES) throw new Error('形状数量超过 ' + MAX_SHAPES + ' 个');
+      var settings = options || {};
+      var used = new Set(settings.reserved ? settings.reserved : []);
+      var result = [];
+      for (var index = 0; index < value.length; index += 1) {
+        var raw = value[index];
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          if (settings.strict) throw new Error('第 ' + (index + 1) + ' 个形状格式无效');
+          continue;
+        }
+        var shape = normalizeShape(raw, index, used, settings);
+        if (shape !== null) {
+          used.add(shape.id);
+          result.push(shape);
+        }
+      }
+      return result;
+    }
+
+    function normalizeShape(raw, index, used, options) {
+      var type = typeof raw.type === 'string' ? raw.type : '';
+      if (['circle', 'ellipse', 'rect', 'line', 'path', 'text'].indexOf(type) === -1) {
+        if (options.strict) throw new Error('第 ' + (index + 1) + ' 个形状的 type 无效');
+        return null;
+      }
+      var id = typeof raw.id === 'string' ? raw.id.trim() : '';
+      if (id === '') {
+        if (!options.autoId) {
+          if (options.strict) throw new Error('第 ' + (index + 1) + ' 个形状缺少 id');
+          return null;
+        }
+        do {
+          state.shapeSerial += 1;
+          id = 'ai-' + state.shapeSerial;
+        } while (used.has(id));
+      }
+      if (id.length > 80) id = id.slice(0, 80);
+      if (used.has(id)) {
+        if (options.strict) throw new Error('形状 id 重复：' + id);
+        if (!options.autoId) return null;
+        do {
+          state.shapeSerial += 1;
+          id = 'ai-' + state.shapeSerial;
+        } while (used.has(id));
+      }
+
+      var shape = { id: id, type: type };
+      var fill = cleanPaint(raw.fill);
+      var stroke = cleanPaint(raw.stroke);
+      var strokeWidth = finiteNumber(raw.strokeWidth);
+      var opacity = finiteNumber(raw.opacity);
+      if (typeof raw.transform === 'string' && raw.transform.trim() !== '' && raw.transform.length <= 220) {
+        shape.transform = raw.transform.trim();
+      }
+      if (opacity !== null) shape.opacity = clamp(opacity, 0, 1);
+      if (strokeWidth !== null && strokeWidth > 0) shape.strokeWidth = Math.min(strokeWidth, 80);
+
+      function invalid(message) {
+        if (options.strict) throw new Error(message);
+        return null;
+      }
+
+      if (type === 'circle') {
+        var r = finiteNumber(raw.r);
+        if (r === null || r <= 0) return invalid('圆形 ' + id + ' 的 r 无效');
+        shape.cx = finiteNumber(raw.cx) === null ? 0 : finiteNumber(raw.cx);
+        shape.cy = finiteNumber(raw.cy) === null ? 0 : finiteNumber(raw.cy);
+        shape.r = r;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+      } else if (type === 'ellipse') {
+        var rx = finiteNumber(raw.rx);
+        var ry = finiteNumber(raw.ry);
+        if (rx === null || ry === null || rx <= 0 || ry <= 0) return invalid('椭圆 ' + id + ' 的半径无效');
+        shape.cx = finiteNumber(raw.cx) === null ? 0 : finiteNumber(raw.cx);
+        shape.cy = finiteNumber(raw.cy) === null ? 0 : finiteNumber(raw.cy);
+        shape.rx = rx;
+        shape.ry = ry;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+      } else if (type === 'rect') {
+        var width = finiteNumber(raw.width);
+        var height = finiteNumber(raw.height);
+        if (width === null || height === null || width <= 0 || height <= 0) return invalid('矩形 ' + id + ' 的宽高无效');
+        shape.x = finiteNumber(raw.x) === null ? 0 : finiteNumber(raw.x);
+        shape.y = finiteNumber(raw.y) === null ? 0 : finiteNumber(raw.y);
+        shape.width = width;
+        shape.height = height;
+        var radius = finiteNumber(raw.rx);
+        if (radius !== null && radius > 0) shape.rx = radius;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+      } else if (type === 'line') {
+        shape.x1 = finiteNumber(raw.x1) === null ? 0 : finiteNumber(raw.x1);
+        shape.y1 = finiteNumber(raw.y1) === null ? 0 : finiteNumber(raw.y1);
+        shape.x2 = finiteNumber(raw.x2) === null ? 0 : finiteNumber(raw.x2);
+        shape.y2 = finiteNumber(raw.y2) === null ? 0 : finiteNumber(raw.y2);
+        shape.fill = 'none';
+        shape.stroke = stroke !== null ? stroke : '#1f2933';
+        if (shape.strokeWidth === undefined) shape.strokeWidth = 2;
+      } else if (type === 'path') {
+        if (typeof raw.d !== 'string' || raw.d.trim() === '') return invalid('路径 ' + id + ' 的 d 无效');
+        shape.d = raw.d;
+        shape.fill = fill !== null ? fill : (stroke !== null ? 'none' : '#1f2933');
+        shape.stroke = stroke !== null ? stroke : 'none';
+        if (stroke !== null && shape.strokeWidth === undefined) shape.strokeWidth = 2;
+      } else if (type === 'text') {
+        var label = typeof raw.text === 'string' ? raw.text.trim() : '';
+        if (label === '') return invalid('文字 ' + id + ' 的 text 为空');
+        shape.x = finiteNumber(raw.x) === null ? 0 : finiteNumber(raw.x);
+        shape.y = finiteNumber(raw.y) === null ? 0 : finiteNumber(raw.y);
+        shape.text = label.slice(0, 200);
+        var fontSize = finiteNumber(raw.fontSize);
+        shape.fontSize = fontSize !== null && fontSize > 0 ? Math.min(fontSize, 160) : 24;
+        if (typeof raw.fontWeight === 'string' && raw.fontWeight.length <= 20) shape.fontWeight = raw.fontWeight;
+        if (typeof raw.fontFamily === 'string' && raw.fontFamily.trim() !== '' && raw.fontFamily.length <= 80) shape.fontFamily = raw.fontFamily.trim();
+        if (raw.textAnchor === 'start' || raw.textAnchor === 'middle' || raw.textAnchor === 'end') shape.textAnchor = raw.textAnchor;
+        shape.fill = fill !== null ? fill : '#1f2933';
+        shape.stroke = stroke !== null ? stroke : 'none';
+      }
+      return shape;
+    }
+
+    function shapeElement(shape) {
+      var element = document.createElementNS(SVG_NS, shape.type);
+      element.setAttribute('data-shape-id', shape.id);
+      element.setAttribute('class', 'ai-shape');
+
+      if (shape.type === 'circle') {
+        element.setAttribute('cx', String(shape.cx));
+        element.setAttribute('cy', String(shape.cy));
+        element.setAttribute('r', String(shape.r));
+      } else if (shape.type === 'ellipse') {
+        element.setAttribute('cx', String(shape.cx));
+        element.setAttribute('cy', String(shape.cy));
+        element.setAttribute('rx', String(shape.rx));
+        element.setAttribute('ry', String(shape.ry));
+      } else if (shape.type === 'rect') {
+        element.setAttribute('x', String(shape.x));
+        element.setAttribute('y', String(shape.y));
+        element.setAttribute('width', String(shape.width));
+        element.setAttribute('height', String(shape.height));
+        if (shape.rx !== undefined) element.setAttribute('rx', String(shape.rx));
+      } else if (shape.type === 'line') {
+        element.setAttribute('x1', String(shape.x1));
+        element.setAttribute('y1', String(shape.y1));
+        element.setAttribute('x2', String(shape.x2));
+        element.setAttribute('y2', String(shape.y2));
+        element.setAttribute('stroke-linecap', 'round');
+      } else if (shape.type === 'path') {
+        element.setAttribute('d', shape.d);
+        element.setAttribute('stroke-linecap', 'round');
+        element.setAttribute('stroke-linejoin', 'round');
+      } else if (shape.type === 'text') {
+        element.setAttribute('x', String(shape.x));
+        element.setAttribute('y', String(shape.y));
+        element.setAttribute('font-size', String(shape.fontSize));
+        if (shape.fontWeight !== undefined) element.setAttribute('font-weight', shape.fontWeight);
+        if (shape.fontFamily !== undefined) element.setAttribute('font-family', shape.fontFamily);
+        if (shape.textAnchor !== undefined) element.setAttribute('text-anchor', shape.textAnchor);
+        element.textContent = shape.text;
+      }
+
+      if (shape.fill !== undefined) element.setAttribute('fill', shape.fill);
+      if (shape.stroke !== undefined) element.setAttribute('stroke', shape.stroke);
+      if (shape.strokeWidth !== undefined) element.setAttribute('stroke-width', String(shape.strokeWidth));
+      if (shape.opacity !== undefined) element.setAttribute('opacity', String(shape.opacity));
+      if (shape.transform !== undefined) element.setAttribute('transform', shape.transform);
+      return element;
+    }
+
+    function formatWorkDate(value) {
+      if (!value) return '';
+      var date = new Date(value);
+      if (isNaN(date.getTime())) return String(value);
+      return date.toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function normalizeWorks(value) {
+      if (!Array.isArray(value)) return [];
+      var result = [];
+      value.forEach(function (raw, index) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+        var artwork;
+        try {
+          artwork = normalizeShapes(raw.artwork, { strict: false, autoId: true });
+        } catch (error) {
+          return;
+        }
+        var workId = typeof raw.workId === 'string' && raw.workId.trim() !== ''
+          ? raw.workId.trim().slice(0, 80)
+          : 'work-' + (index + 1);
+        var title = typeof raw.title === 'string' && raw.title.trim() !== ''
+          ? raw.title.trim().slice(0, 120)
+          : '未命名画作';
+        var createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : '';
+        result.push({ workId: workId, title: title, createdAt: createdAt, artwork: artwork });
+      });
+      return result;
+    }
+
+    function buildArtworkSvgElement(shapes) {
+      var svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('xmlns', SVG_NS);
+      svg.setAttribute('viewBox', '0 0 ' + VIEW_W + ' ' + VIEW_H);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+      var defs = boardSvg.querySelector('defs');
+      if (defs) svg.appendChild(defs.cloneNode(true));
+      var background = document.createElementNS(SVG_NS, 'rect');
+      background.setAttribute('x', '0');
+      background.setAttribute('y', '0');
+      background.setAttribute('width', String(VIEW_W));
+      background.setAttribute('height', String(VIEW_H));
+      background.setAttribute('fill', '#fffdf8');
+      svg.appendChild(background);
+      var group = document.createElementNS(SVG_NS, 'g');
+      shapes.forEach(function (shape) {
+        group.appendChild(shapeElement(shape));
+      });
+      svg.appendChild(group);
+      return svg;
+    }
+
+    function renderArtworkPreview(container, shapes, label) {
+      container.textContent = '';
+      if (!shapes || shapes.length === 0) {
+        container.setAttribute('aria-label', label + '（空白）');
+        return;
+      }
+      var svg = buildArtworkSvgElement(shapes);
+      svg.setAttribute('aria-label', label);
+      container.appendChild(svg);
+    }
+
+    function renderHome() {
+      renderArtworkPreview(currentPreview, state.artwork, '当前画布预览');
+      currentMeta.textContent = state.artwork.length === 0
+        ? '空白画布'
+        : state.artwork.length + ' 个形状';
+
+      worksGrid.textContent = '';
+      state.works.forEach(function (work) {
+        var card = document.createElement('article');
+        card.className = 'work-card';
+        var preview = document.createElement('div');
+        preview.className = 'art-preview work-preview';
+        preview.setAttribute('role', 'img');
+        preview.setAttribute('aria-label', work.title + ' 的画作预览');
+        renderArtworkPreview(preview, work.artwork, work.title + ' 的画作预览');
+        card.appendChild(preview);
+
+        var title = document.createElement('p');
+        title.className = 'work-title';
+        title.textContent = work.title;
+        title.title = work.title;
+        card.appendChild(title);
+
+        var date = document.createElement('p');
+        date.className = 'work-date';
+        date.textContent = formatWorkDate(work.createdAt);
+        card.appendChild(date);
+        worksGrid.appendChild(card);
+      });
+      worksCount.textContent = state.works.length === 0 ? '' : state.works.length + ' 幅';
+      worksEmpty.hidden = state.works.length > 0;
+
+      if (state.flash && typeof state.flash === 'object' && typeof state.flash.text === 'string' && state.flash.text.trim() !== '') {
+        flashMessage.textContent = state.flash.text.trim().slice(0, 240);
+        flashMessage.className = 'home-flash' + (state.flash.kind === 'error' ? ' error' : '');
+        flashMessage.hidden = false;
+      } else {
+        flashMessage.hidden = true;
+      }
+    }
+
+    function showHome() {
+      if (state.drawing) cancelDrawing();
+      state.screen = 'home';
+      homeView.hidden = false;
+      canvasView.hidden = true;
+      renderHome();
+    }
+
+    function showCanvas() {
+      state.screen = 'canvas';
+      homeView.hidden = true;
+      canvasView.hidden = false;
+      renderArtwork(null);
+      updateMeta();
+      applyView();
+    }
+
+    function updateHomeAfterBoardChange() {
+      if (state.screen === 'home') renderHome();
+    }
+
+    function makeWorkTitle() {
+      var now = new Date();
+      function pad(value) { return String(value).padStart(2, '0'); }
+      return '画作 ' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) +
+        ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+    }
+
+    function makeWorkId() {
+      return 'work-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function utf8Base64(text) {
+      var bytes = new TextEncoder().encode(text);
+      var binary = '';
+      for (var index = 0; index < bytes.length; index += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(index, index + 0x8000));
+      }
+      return btoa(binary);
+    }
+
+    function emitArtworkNew() {
+      var bridge = window.gpp;
+      if (!bridge || typeof bridge.emit !== 'function') return;
+      bridge.emit('artwork-new', { artworkCount: 0, canvas: { width: VIEW_W, height: VIEW_H } });
+    }
+
+    function startNewCanvas() {
+      if (state.drawing) cancelDrawing();
+      state.artwork = [];
+      state.annotations = [];
+      annotationLayer.textContent = '';
+      state.view.scale = 1;
+      state.view.tx = 0;
+      state.view.ty = 0;
+      applyView();
+      setStatus('画布为空，等待 AI 绘制');
+      renderArtwork(null);
+      updateMeta();
+      setTool('mark');
+      showCanvas();
+      emitArtworkNew();
+    }
+
+    function saveWorkImage() {
+      if (state.saving) return { message: '保存请求正在处理中', state: boardSummary() };
+      if (state.artwork.length === 0) {
+        setStatus('画布为空，暂无可保存的图片');
+        return { message: '画布为空，暂无可保存的图片', state: boardSummary() };
+      }
+      var bridge = window.gpp;
+      if (!bridge || typeof bridge.emit !== 'function') {
+        setStatus('当前环境无法发送保存请求');
+        return { message: '当前环境无法发送保存请求', state: boardSummary() };
+      }
+      var workId = makeWorkId();
+      var title = makeWorkTitle();
+      var createdAt = new Date().toISOString();
+      var serializer = new XMLSerializer();
+      var imageSvg = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        serializer.serializeToString(buildArtworkSvgElement(state.artwork));
+      var payload = {
+        workId: workId,
+        title: title,
+        createdAt: createdAt,
+        artwork: state.artwork,
+        imageSvg: imageSvg
+      };
+      var encoded = utf8Base64(JSON.stringify(payload));
+      var chunkSize = 1700;
+      var chunksPerEvent = 3;
+      var total = Math.ceil(encoded.length / chunkSize);
+      state.saving = true;
+      saveImageButton.disabled = true;
+      setStatus('正在保存图片…');
+      for (var start = 0; start < total; start += chunksPerEvent) {
+        var chunks = [];
+        for (var offset = 0; offset < chunksPerEvent && start + offset < total; offset += 1) {
+          var chunkIndex = start + offset;
+          chunks.push(encoded.slice(chunkIndex * chunkSize, (chunkIndex + 1) * chunkSize));
+        }
+        bridge.emit('artwork-save-chunk', {
+          saveId: workId,
+          title: title,
+          createdAt: createdAt,
+          total: total,
+          start: start,
+          chunks: chunks
+        });
+      }
+      bridge.emit('artwork-save-complete', {
+        saveId: workId,
+        title: title,
+        createdAt: createdAt,
+        total: total
+      });
+      window.setTimeout(function () {
+        if (!state.saving) return;
+        state.saving = false;
+        saveImageButton.disabled = false;
+        setStatus('保存请求已发送，等待 AI 保存图片');
+      }, 8000);
+      return { message: '已发送保存图片请求', state: boardSummary(), saveId: workId, title: title };
+    }
+
+    function renderArtwork(animateIds) {
+      artworkLayer.textContent = '';
+      state.artwork.forEach(function (shape) {
+        var element = shapeElement(shape);
+        if (animateIds && animateIds.has(shape.id)) element.classList.add('ai-shape-new');
+        artworkLayer.appendChild(element);
+      });
+      updateMeta();
+    }
+
+    function updateMeta() {
+      shapeCountEl.textContent = state.artwork.length === 0
+        ? '等待 AI 绘制'
+        : state.artwork.length + ' 个形状';
+      clearMarksButton.textContent = state.annotations.length > 0
+        ? '清除标记 (' + state.annotations.length + ')'
+        : '清除标记';
+    }
+
+    function setStatus(text) {
+      state.status = String(text).slice(0, 160);
+      statusEl.textContent = state.status;
+    }
+
+    function clearAnnotations() {
+      state.annotations = [];
+      state.drawing = null;
+      annotationLayer.textContent = '';
+      updateMeta();
+    }
+
+    function annotationPath(points) {
+      if (!points || points.length === 0) return '';
+      var round = function (value) { return Math.round(value * 10) / 10; };
+      var text = 'M ' + round(points[0].x) + ' ' + round(points[0].y);
+      if (points.length === 1) {
+        text += ' L ' + round(points[0].x + 0.1) + ' ' + round(points[0].y);
+        return text;
+      }
+      for (var index = 1; index < points.length; index += 1) {
+        text += ' L ' + round(points[index].x) + ' ' + round(points[index].y);
+      }
+      return text;
+    }
+
+    function createAnnotationGroup(points, id) {
+      var group = document.createElementNS(SVG_NS, 'g');
+      group.setAttribute('data-annotation-id', id);
+      var halo = document.createElementNS(SVG_NS, 'path');
+      halo.setAttribute('fill', 'none');
+      halo.setAttribute('stroke', 'rgba(255, 255, 255, 0.68)');
+      halo.setAttribute('stroke-width', '19');
+      halo.setAttribute('stroke-linecap', 'round');
+      halo.setAttribute('stroke-linejoin', 'round');
+      var core = document.createElementNS(SVG_NS, 'path');
+      core.setAttribute('fill', 'none');
+      core.setAttribute('stroke', MARKER_COLOR);
+      core.setAttribute('stroke-width', '9');
+      core.setAttribute('stroke-linecap', 'round');
+      core.setAttribute('stroke-linejoin', 'round');
+      core.setAttribute('opacity', '0.82');
+      group.appendChild(halo);
+      group.appendChild(core);
+      updateAnnotationGroup(group, points);
+      return group;
+    }
+
+    function updateAnnotationGroup(group, points) {
+      var d = annotationPath(points);
+      var children = group.children;
+      if (children.length >= 2) {
+        children[0].setAttribute('d', d);
+        children[1].setAttribute('d', d);
+      }
+    }
+
+    function canvasPoint(event) {
+      var matrix = worldLayer.getScreenCTM && worldLayer.getScreenCTM();
+      if (matrix && boardSvg.createSVGPoint) {
+        var source = boardSvg.createSVGPoint();
+        source.x = Number(event.clientX);
+        source.y = Number(event.clientY);
+        var local = source.matrixTransform(matrix.inverse());
+        return { x: clamp(local.x, 0, VIEW_W), y: clamp(local.y, 0, VIEW_H) };
+      }
+      var rect = boardSvg.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+      var viewX = ((Number(event.clientX) - rect.left) / rect.width) * VIEW_W;
+      var viewY = ((Number(event.clientY) - rect.top) / rect.height) * VIEW_H;
+      return {
+        x: clamp((viewX - state.view.tx) / state.view.scale, 0, VIEW_W),
+        y: clamp((viewY - state.view.ty) / state.view.scale, 0, VIEW_H)
+      };
+    }
+
+    function screenToView(clientX, clientY) {
+      if (!boardSvg.getScreenCTM || !boardSvg.createSVGPoint) return null;
+      var matrix = boardSvg.getScreenCTM();
+      if (!matrix) return null;
+      var point = boardSvg.createSVGPoint();
+      point.x = Number(clientX);
+      point.y = Number(clientY);
+      var local = point.matrixTransform(matrix.inverse());
+      return { x: local.x, y: local.y };
+    }
+
+    function applyView() {
+      worldLayer.setAttribute(
+        'transform',
+        'translate(' + state.view.tx + ' ' + state.view.ty + ') scale(' + state.view.scale + ')'
+      );
+      var percent = Math.round(state.view.scale * 100);
+      viewBadge.textContent = percent + '%';
+      viewBadge.setAttribute('aria-label', '当前缩放 ' + percent + '%，点击重置视图');
+    }
+
+    function setView(scale, tx, ty) {
+      state.view.scale = clamp(scale, MIN_SCALE, MAX_SCALE);
+      state.view.tx = tx;
+      state.view.ty = ty;
+      applyView();
+    }
+
+    function zoomAt(clientX, clientY, factor) {
+      var view = screenToView(clientX, clientY);
+      if (!view) return false;
+      var nextScale = clamp(state.view.scale * factor, MIN_SCALE, MAX_SCALE);
+      if (Math.abs(nextScale - state.view.scale) < 0.0001) return false;
+      var worldX = (view.x - state.view.tx) / state.view.scale;
+      var worldY = (view.y - state.view.ty) / state.view.scale;
+      state.view.scale = nextScale;
+      state.view.tx = view.x - worldX * nextScale;
+      state.view.ty = view.y - worldY * nextScale;
+      applyView();
+      return true;
+    }
+
+    function emitView(reason) {
+      var bridge = window.gpp;
+      if (!bridge || typeof bridge.emit !== 'function') return;
+      bridge.emit('board-view', {
+        scale: Math.round(state.view.scale * 1000) / 1000,
+        tx: Math.round(state.view.tx * 10) / 10,
+        ty: Math.round(state.view.ty * 10) / 10,
+        tool: state.tool,
+        reason: reason,
+        canvas: { width: VIEW_W, height: VIEW_H }
+      });
+    }
+
+    function scheduleViewEmit(reason) {
+      if (viewEmitTimer) window.clearTimeout(viewEmitTimer);
+      viewEmitTimer = window.setTimeout(function () {
+        viewEmitTimer = 0;
+        emitView(reason);
+      }, 280);
+    }
+
+    function resetView() {
+      state.view.scale = 1;
+      state.view.tx = 0;
+      state.view.ty = 0;
+      applyView();
+      emitView('reset');
+    }
+
+    function cancelDrawing() {
+      var drawing = state.drawing;
+      if (!drawing) return;
+      state.drawing = null;
+      drawing.group.remove();
+      try { boardSvg.releasePointerCapture(drawing.pointerId); } catch (error) {}
+      updateMeta();
+    }
+
+    function setTool(tool) {
+      if (tool !== 'mark' && tool !== 'move') return;
+      state.tool = tool;
+      markToolButton.setAttribute('aria-pressed', String(tool === 'mark'));
+      moveToolButton.setAttribute('aria-pressed', String(tool === 'move'));
+      toolHint.textContent = tool === 'mark'
+        ? '标记笔 · 圈出需要修改的区域'
+        : '移动画布 · 拖动平移，滚轮或双指缩放';
+      boardSvg.setAttribute('data-tool', tool);
+      boardSvg.classList.remove('panning');
+    }
+
+    function sampleAnnotationPath(points, limit) {
+      if (points.length <= limit) return points.map(function (point) {
+        return { x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 };
+      });
+      var sampled = [];
+      var step = (points.length - 1) / (limit - 1);
+      for (var index = 0; index < limit; index += 1) {
+        var point = points[Math.min(points.length - 1, Math.round(index * step))];
+        sampled.push({ x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 });
+      }
+      return sampled;
+    }
+
+    function annotationBounds(points) {
+      var minX = VIEW_W;
+      var minY = VIEW_H;
+      var maxX = 0;
+      var maxY = 0;
+      points.forEach(function (point) {
+        if (point.x < minX) minX = point.x;
+        if (point.y < minY) minY = point.y;
+        if (point.x > maxX) maxX = point.x;
+        if (point.y > maxY) maxY = point.y;
+      });
+      return {
+        x: Math.round(minX * 10) / 10,
+        y: Math.round(minY * 10) / 10,
+        width: Math.round((maxX - minX) * 10) / 10,
+        height: Math.round((maxY - minY) * 10) / 10
+      };
+    }
+
+    function emitAnnotation(annotation) {
+      var bridge = window.gpp;
+      if (!bridge || typeof bridge.emit !== 'function') return;
+      bridge.emit('board-annotate', {
+        annotationId: annotation.id,
+        points: annotation.points.length,
+        path: sampleAnnotationPath(annotation.points, 80),
+        bounds: annotationBounds(annotation.points),
+        annotationCount: state.annotations.length,
+        canvas: { width: VIEW_W, height: VIEW_H }
+      });
+    }
+
+    function finishDrawing(event, cancelled) {
+      var drawing = state.drawing;
+      if (!drawing || event.pointerId !== drawing.pointerId) return;
+      state.drawing = null;
+      try { boardSvg.releasePointerCapture(event.pointerId); } catch (error) {}
+      if (cancelled) {
+        drawing.group.remove();
+        updateMeta();
+        return;
+      }
+      state.annotations.push({ id: drawing.id, points: drawing.points.slice() });
+      if (state.annotations.length > MAX_ANNOTATIONS) {
+        state.annotations.shift();
+        if (annotationLayer.firstElementChild) annotationLayer.firstElementChild.remove();
+      }
+      setStatus('已标记区域，等待 AI 处理');
+      updateMeta();
+      emitAnnotation(state.annotations[state.annotations.length - 1]);
+    }
+
+    function startMarking(event) {
+      if (state.drawing) return;
+      var point = canvasPoint(event);
+      if (point === null) return;
+      event.preventDefault();
+      state.markSerial += 1;
+      var id = 'mark-' + state.markSerial;
+      var group = createAnnotationGroup([point], id);
+      annotationLayer.appendChild(group);
+      state.drawing = {
+        id: id,
+        pointerId: event.pointerId,
+        points: [point],
+        group: group
+      };
+      try { boardSvg.setPointerCapture(event.pointerId); } catch (error) {}
+      updateMeta();
+    }
+
+    function moveMarking(event) {
+      var drawing = state.drawing;
+      if (!drawing || event.pointerId !== drawing.pointerId) return;
+      var point = canvasPoint(event);
+      if (point === null) return;
+      var last = drawing.points[drawing.points.length - 1];
+      if (Math.abs(point.x - last.x) + Math.abs(point.y - last.y) < 1.5) return;
+      drawing.points.push(point);
+      updateAnnotationGroup(drawing.group, drawing.points);
+    }
+
+    function startPan(event) {
+      var view = screenToView(event.clientX, event.clientY);
+      if (!view) return false;
+      panState = {
+        pointerId: event.pointerId,
+        kind: event.pointerType === 'touch' ? 'touch' : 'mouse',
+        startViewX: view.x,
+        startViewY: view.y,
+        startTx: state.view.tx,
+        startTy: state.view.ty,
+        moved: false
+      };
+      boardSvg.classList.add('panning');
+      try { boardSvg.setPointerCapture(event.pointerId); } catch (error) {}
+      return true;
+    }
+
+    function updatePan(event) {
+      if (!panState || panState.pointerId !== event.pointerId) return;
+      var view = screenToView(event.clientX, event.clientY);
+      if (!view) return;
+      var dx = view.x - panState.startViewX;
+      var dy = view.y - panState.startViewY;
+      if (Math.abs(dx) + Math.abs(dy) > 0.01) panState.moved = true;
+      setView(state.view.scale, panState.startTx + dx, panState.startTy + dy);
+    }
+
+    function finishPan(event) {
+      if (!panState || panState.pointerId !== event.pointerId) return false;
+      var moved = panState.moved;
+      var kind = panState.kind;
+      panState = null;
+      boardSvg.classList.remove('panning');
+      try { boardSvg.releasePointerCapture(event.pointerId); } catch (error) {}
+      if (moved) emitView(kind === 'touch' ? 'pan' : 'drag');
+      return true;
+    }
+
+    function startPinch() {
+      var list = [];
+      touches.forEach(function (entry) { list.push(entry); });
+      if (list.length < 2) return;
+      var a = screenToView(list[0].clientX, list[0].clientY);
+      var b = screenToView(list[1].clientX, list[1].clientY);
+      if (!a || !b) return;
+      var midX = (a.x + b.x) / 2;
+      var midY = (a.y + b.y) / 2;
+      var distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (distance < 1) return;
+      pinchState = {
+        startDistance: distance,
+        startScale: state.view.scale,
+        worldMidX: (midX - state.view.tx) / state.view.scale,
+        worldMidY: (midY - state.view.ty) / state.view.scale,
+        moved: false
+      };
+      panState = null;
+      boardSvg.classList.remove('panning');
+      list.slice(0, 2).forEach(function (entry) {
+        try { boardSvg.setPointerCapture(entry.pointerId); } catch (error) {}
+      });
+    }
+
+    function updatePinch() {
+      if (!pinchState) return;
+      var list = [];
+      touches.forEach(function (entry) { list.push(entry); });
+      if (list.length < 2) return;
+      var a = screenToView(list[0].clientX, list[0].clientY);
+      var b = screenToView(list[1].clientX, list[1].clientY);
+      if (!a || !b) return;
+      var midX = (a.x + b.x) / 2;
+      var midY = (a.y + b.y) / 2;
+      var distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (distance < 1) return;
+      var nextScale = clamp(
+        pinchState.startScale * (distance / pinchState.startDistance),
+        MIN_SCALE,
+        MAX_SCALE
+      );
+      setView(
+        nextScale,
+        midX - pinchState.worldMidX * nextScale,
+        midY - pinchState.worldMidY * nextScale
+      );
+      pinchState.moved = true;
+    }
+
+    function finishPinch(cancelled) {
+      if (!pinchState) return;
+      var moved = pinchState.moved;
+      pinchState = null;
+      boardSvg.classList.remove('panning');
+      if (moved && !cancelled) emitView('pinch');
+      suppressTouchMark = touches.size > 0;
+    }
+
+    boardSvg.addEventListener('pointerdown', function (event) {
+      var isTouch = event.pointerType === 'touch';
+
+      if (isTouch) {
+        touches.set(event.pointerId, {
+          pointerId: event.pointerId,
+          clientX: Number(event.clientX),
+          clientY: Number(event.clientY)
+        });
+        try { boardSvg.setPointerCapture(event.pointerId); } catch (error) {}
+
+        if (touches.size >= 2) {
+          cancelDrawing();
+          panState = null;
+          boardSvg.classList.remove('panning');
+          startPinch();
+          event.preventDefault();
+          return;
+        }
+
+        if (suppressTouchMark) return;
+        if (state.tool === 'move') {
+          if (startPan(event)) event.preventDefault();
+        } else {
+          startMarking(event);
+        }
+        return;
+      }
+
+      if (event.pointerType === 'mouse' && (event.button === 1 || event.button === 2)) {
+        if (startPan(event)) event.preventDefault();
+        return;
+      }
+      if (event.button !== 0) return;
+      if (state.tool === 'move') {
+        if (startPan(event)) event.preventDefault();
+      } else {
+        startMarking(event);
+      }
+    });
+
+    boardSvg.addEventListener('pointermove', function (event) {
+      if (event.pointerType === 'touch') {
+        if (touches.has(event.pointerId)) {
+          var entry = touches.get(event.pointerId);
+          entry.clientX = Number(event.clientX);
+          entry.clientY = Number(event.clientY);
+        }
+        if (pinchState) {
+          updatePinch();
+          event.preventDefault();
+          return;
+        }
+        if (panState && panState.kind === 'touch' && panState.pointerId === event.pointerId) {
+          updatePan(event);
+          event.preventDefault();
+          return;
+        }
+        moveMarking(event);
+        return;
+      }
+      if (panState && panState.pointerId === event.pointerId) {
+        updatePan(event);
+        return;
+      }
+      moveMarking(event);
+    });
+
+    function endPointer(event, cancelled) {
+      if (event.pointerType === 'touch') {
+        touches.delete(event.pointerId);
+        if (pinchState && touches.size < 2) finishPinch(cancelled);
+        if (panState && panState.kind === 'touch' && panState.pointerId === event.pointerId) finishPan(event);
+        if (state.drawing && state.drawing.pointerId === event.pointerId) finishDrawing(event, cancelled);
+        if (touches.size === 0) {
+          suppressTouchMark = false;
+          if (pinchState) finishPinch(cancelled);
+        }
+        return;
+      }
+      if (panState && panState.pointerId === event.pointerId) {
+        finishPan(event);
+        return;
+      }
+      if (state.drawing && state.drawing.pointerId === event.pointerId) {
+        finishDrawing(event, cancelled);
+      }
+    }
+
+    boardSvg.addEventListener('pointerup', function (event) {
+      endPointer(event, false);
+    });
+
+    boardSvg.addEventListener('pointercancel', function (event) {
+      endPointer(event, true);
+    });
+
+    boardSvg.addEventListener('wheel', function (event) {
+      event.preventDefault();
+      var delta = Number(event.deltaY);
+      if (event.deltaMode === 1) delta *= 16;
+      else if (event.deltaMode === 2) delta *= 240;
+      if (!delta) delta = event.deltaX;
+      if (!delta) return;
+      var factor = Math.exp(-delta * 0.0015);
+      if (zoomAt(event.clientX, event.clientY, factor)) {
+        scheduleViewEmit('wheel');
+      }
+    }, { passive: false });
+
+    boardSvg.addEventListener('contextmenu', function (event) {
+      event.preventDefault();
+    });
+
+    clearMarksButton.addEventListener('click', function () {
+      if (state.annotations.length === 0 && state.drawing === null) {
+        setStatus('没有可清除的标记');
+        return;
+      }
+      clearAnnotations();
+      setStatus('标记已清除');
+    });
+
+    markToolButton.addEventListener('click', function () {
+      if (state.drawing) cancelDrawing();
+      setTool('mark');
+    });
+
+    moveToolButton.addEventListener('click', function () {
+      if (state.drawing) cancelDrawing();
+      setTool('move');
+    });
+
+    viewBadge.addEventListener('click', function () {
+      resetView();
+    });
+
+    newCanvasButton.addEventListener('click', function () {
+      if (state.artwork.length === 0) {
+        startNewCanvas();
+        return;
+      }
+      newCanvasModal.hidden = false;
+      newCanvasConfirm.focus();
+    });
+
+    newCanvasCancel.addEventListener('click', function () {
+      newCanvasModal.hidden = true;
+      newCanvasButton.focus();
+    });
+
+    newCanvasConfirm.addEventListener('click', function () {
+      newCanvasModal.hidden = true;
+      startNewCanvas();
+    });
+
+    continueButton.addEventListener('click', function () {
+      showCanvas();
+    });
+
+    homeButton.addEventListener('click', function () {
+      showHome();
+    });
+
+    saveImageButton.addEventListener('click', function () {
+      saveWorkImage();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !newCanvasModal.hidden) {
+        newCanvasModal.hidden = true;
+        newCanvasButton.focus();
+      }
+    });
+
+    function boardSummary() {
+      return {
+        screen: state.screen,
+        artworkCount: state.artwork.length,
+        annotationCount: state.annotations.length,
+        worksCount: state.works.length,
+        saving: state.saving,
+        status: state.status
+      };
+    }
+
+    function runAgentCommand(command) {
+      if (!command || typeof command !== 'object') throw new Error('无效的命令');
+      var type = typeof command.type === 'string' ? command.type : '';
+      var shapes;
+      var ids;
+      var before;
+      var added;
+      var removed;
+
+      if (type === 'replace-artwork') {
+        shapes = normalizeShapes(command.shapes, { strict: true, autoId: false });
+        state.artwork = shapes;
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set(shapes.map(function (shape) { return shape.id; })));
+        setStatus('AI 已更新画面');
+        updateMeta();
+        updateHomeAfterBoardChange();
+        return { message: '已替换画作，共 ' + shapes.length + ' 个形状', state: boardSummary() };
+      }
+
+      if (type === 'add-shapes') {
+        var reserved = new Set();
+        state.artwork.forEach(function (shape) { reserved.add(shape.id); });
+        added = normalizeShapes(command.shapes, { strict: true, autoId: false, reserved: reserved });
+        state.artwork = state.artwork.concat(added);
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set(added.map(function (shape) { return shape.id; })));
+        setStatus('AI 已添加画面元素');
+        updateMeta();
+        updateHomeAfterBoardChange();
+        return { message: '已添加 ' + added.length + ' 个形状', state: boardSummary() };
+      }
+
+      if (type === 'remove-shapes') {
+        if (!Array.isArray(command.ids) || command.ids.some(function (id) { return typeof id !== 'string' || id.trim() === ''; })) {
+          throw new Error('remove-shapes 需要 ids 字符串数组');
+        }
+        ids = new Set(command.ids.map(function (id) { return id.trim(); }));
+        before = state.artwork.length;
+        state.artwork = state.artwork.filter(function (shape) { return !ids.has(shape.id); });
+        removed = before - state.artwork.length;
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set());
+        setStatus('AI 已移除画面元素');
+        updateMeta();
+        updateHomeAfterBoardChange();
+        return { message: '已移除 ' + removed + ' 个形状', state: boardSummary() };
+      }
+
+      if (type === 'clear-artwork') {
+        state.artwork = [];
+        if (command.clearAnnotations !== false) clearAnnotations();
+        renderArtwork(new Set());
+        setStatus('画布已清空');
+        updateMeta();
+        updateHomeAfterBoardChange();
+        return { message: '已清空 AI 画作', state: boardSummary() };
+      }
+
+      if (type === 'clear-annotations') {
+        clearAnnotations();
+        setStatus('标记已清除');
+        return { message: '已清除标记', state: boardSummary() };
+      }
+
+      if (type === 'set-status') {
+        if (typeof command.text !== 'string' || command.text.trim() === '') {
+          throw new Error('set-status 需要 text');
+        }
+        setStatus(command.text.trim());
+        return { message: '已更新状态', state: boardSummary() };
+      }
+
+      if (type === 'save-image') {
+        return saveWorkImage();
+      }
+
+      if (type === 'new-canvas') {
+        startNewCanvas();
+        return { message: '已新建空白画布', state: boardSummary() };
+      }
+
+      if (type === 'show-home') {
+        showHome();
+        return { message: '已返回画板首页', state: boardSummary() };
+      }
+
+      if (type === 'continue-drawing') {
+        showCanvas();
+        return { message: '已进入当前画布', state: boardSummary() };
+      }
+
+      throw new Error('不支持的命令类型：' + type);
+    }
+
+    var initialArtwork;
+    var initialStatus;
+    if (INJECTED_ARTWORK === null || INJECTED_ARTWORK === undefined) {
+      initialArtwork = normalizeShapes(DEFAULT_ARTWORK, { strict: false, autoId: true });
+      initialStatus = 'AI 画作已就绪';
+    } else {
+      try {
+        initialArtwork = normalizeShapes(INJECTED_ARTWORK, { strict: true, autoId: true });
+        initialStatus = initialArtwork.length === 0 ? '画布为空，等待 AI 绘制' : '已载入保存的画作';
+      } catch (error) {
+        initialArtwork = normalizeShapes(DEFAULT_ARTWORK, { strict: false, autoId: true });
+        initialStatus = '无法读取已保存的画作，已载入默认画面';
+      }
+    }
+    state.artwork = initialArtwork;
+    state.works = normalizeWorks(INJECTED_WORKS);
+    state.flash = INJECTED_FLASH && typeof INJECTED_FLASH === 'object' ? INJECTED_FLASH : null;
+    setStatus(initialStatus);
+    renderArtwork(null);
+    updateMeta();
+    setTool('mark');
+    applyView();
+    if (INITIAL_PAGE === 'canvas') showCanvas();
+    else showHome();
+
+    if (window.gpp && typeof window.gpp.onCommand === 'function') {
+      window.gpp.onCommand(runAgentCommand);
+    }
+  })();
+</script>
+</body>
+</html>
