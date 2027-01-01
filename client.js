@@ -49,24 +49,25 @@ window.__ModuleLoader__.load({
       returning: 'Returning to GPP home…',
       gppAppBar: 'GPP app bar',
       gppHomeBar: 'GPP home title bar',
-      chatPlaceholderHome: 'Ask GPP AI to operate the home screen or open apps…',
-      chatPlaceholderApp: 'Ask this app\'s AI to operate this app for you…',
-      chatAiHintPreparing: 'Preparing the AI session, please wait…',
+      chatPlaceholderHome: 'Ask the GPP session to operate the home screen or open apps…',
+      chatPlaceholderApp: 'Ask the APP session to operate this app for you…',
+      chatAiHintPreparing: 'Preparing the session, please wait…',
       chatAiHintSending: 'Handing your message to the AI…',
       chatAiHintThinking: 'AI is thinking, please wait…',
       chatAiHintTool: 'AI is operating the page, please wait…',
       chatSend: 'Send message',
-      chatDialogLabel: 'GPP AI conversation',
+      chatDialogLabelHome: 'GPP session',
+      chatDialogLabelApp: 'APP session',
       chatClose: 'Close conversation',
       chatTitleHome: 'GPP session',
-      chatTitleApp: '{title} · App AI',
-      chatHintHome: 'The current GPP conversation handles this home screen.',
-      chatHintApp: 'Dedicated app session · app context and exit path loaded',
-      chatEmptyHome: 'Ask the GPP AI to control the home screen or open an app.',
-      chatEmptyApp: 'This is a dedicated AI session for {title}. Tell it what to do in this app.',
+      chatTitleApp: '{title} · APP session',
+      chatHintHome: 'This home screen is handled by the GPP session.',
+      chatHintApp: 'APP session · app context and exit path loaded',
+      chatEmptyHome: 'Ask the GPP session to control the home screen or open an app.',
+      chatEmptyApp: 'This is the APP session for {title}. Tell it what to do in this app.',
       chatThinking: 'Thinking…',
       chatUsingTool: 'Using {tool}…',
-      chatPreparing: 'Preparing the AI session…',
+      chatPreparing: 'Preparing the session…',
       chatReadFailed: 'Could not load this conversation. Retrying…',
       chatSendFailed: 'Message not sent. Please try again.',
       chatLocalEcho: 'You',
@@ -93,24 +94,25 @@ window.__ModuleLoader__.load({
       returning: '正在返回 GPP 主屏…',
       gppAppBar: 'GPP 应用标题栏',
       gppHomeBar: 'GPP 主屏标题栏',
-      chatPlaceholderHome: '让 GPP AI 帮你操作主屏、打开应用…',
-      chatPlaceholderApp: '让应用 AI 帮你操作当前应用…',
-      chatAiHintPreparing: '正在准备 AI 会话，请稍候…',
+      chatPlaceholderHome: '让 GPP 会话帮你操作主屏、打开应用…',
+      chatPlaceholderApp: '让 APP 会话帮你操作当前应用…',
+      chatAiHintPreparing: '正在准备会话，请稍候…',
       chatAiHintSending: '正在把消息交给 AI，请稍候…',
       chatAiHintThinking: 'AI 正在思考，请稍候…',
       chatAiHintTool: 'AI 正在执行操作，请稍候…',
       chatSend: '发送消息',
-      chatDialogLabel: 'GPP AI 对话',
+      chatDialogLabelHome: 'GPP 会话',
+      chatDialogLabelApp: 'APP 会话',
       chatClose: '收起对话',
       chatTitleHome: 'GPP 会话',
-      chatTitleApp: '{title} · 应用 AI',
-      chatHintHome: '当前对话由 GPP 会话 AI 处理',
-      chatHintApp: '独立应用会话 · 已载入应用定位与退出方式',
-      chatEmptyHome: '告诉 GPP 会话 AI 你想在主屏做什么，比如“打开调查问卷”。',
-      chatEmptyApp: '这是 {title} 的专用 AI 会话。告诉它你想在这个应用里做什么。',
+      chatTitleApp: '{title} · APP 会话',
+      chatHintHome: '当前对话由 GPP 会话处理',
+      chatHintApp: 'APP 会话 · 已载入应用定位与退出方式',
+      chatEmptyHome: '告诉 GPP 会话你想在主屏做什么，比如“打开调查问卷”。',
+      chatEmptyApp: '这是 {title} 的 APP 会话。告诉它你想在这个应用里做什么。',
       chatThinking: '思考中…',
       chatUsingTool: '正在调用 {tool}…',
-      chatPreparing: '正在准备 AI 会话…',
+      chatPreparing: '正在准备会话…',
       chatReadFailed: '对话加载失败，正在重试…',
       chatSendFailed: '消息发送失败，请重试。',
       chatLocalEcho: '你',
@@ -381,6 +383,22 @@ window.__ModuleLoader__.load({
         min-width: 120px;
         max-width: 600px;
         margin-left: auto;
+        --vw-chat-user-bubble-bg: #dcfce7;
+        --vw-chat-user-bubble-border: #86efac;
+        --vw-chat-user-bubble-fg: #14532d;
+        --vw-chat-assistant-bubble-bg: #dbeafe;
+        --vw-chat-assistant-bubble-border: #93c5fd;
+        --vw-chat-assistant-bubble-fg: #1e3a8a;
+        --vw-chat-assistant-bubble-dots: #2563eb;
+      }
+      body[data-ds-dark-theme] .vw-chat {
+        --vw-chat-user-bubble-bg: #123b27;
+        --vw-chat-user-bubble-border: #2e7d51;
+        --vw-chat-user-bubble-fg: #dcfce7;
+        --vw-chat-assistant-bubble-bg: #122d4a;
+        --vw-chat-assistant-bubble-border: #2c6098;
+        --vw-chat-assistant-bubble-fg: #dbeafe;
+        --vw-chat-assistant-bubble-dots: #60a5fa;
       }
       .vw-chat.vw-chat-expanded {
         z-index: 40;
@@ -566,14 +584,16 @@ window.__ModuleLoader__.load({
       .vw-chat-msg.vw-chat-user {
         align-self: flex-end;
         border-bottom-right-radius: 3px;
-        background: var(--dsw-alias-brand-primary);
-        color: var(--dsw-alias-label-on-color);
+        border: 1px solid var(--vw-chat-user-bubble-border);
+        background: var(--vw-chat-user-bubble-bg);
+        color: var(--vw-chat-user-bubble-fg);
       }
       .vw-chat-msg.vw-chat-assistant {
         align-self: flex-start;
         border-bottom-left-radius: 3px;
-        background: var(--dsw-alias-bg-layer-2);
-        color: var(--dsw-alias-label-primary);
+        border: 1px solid var(--vw-chat-assistant-bubble-border);
+        background: var(--vw-chat-assistant-bubble-bg);
+        color: var(--vw-chat-assistant-bubble-fg);
       }
       .vw-chat-busy {
         display: inline-flex;
@@ -583,11 +603,11 @@ window.__ModuleLoader__.load({
         max-width: 88%;
         box-sizing: border-box;
         padding: 5px 10px;
-        border: 1px dashed var(--dsw-alias-border-l2);
+        border: 1px dashed var(--vw-chat-assistant-bubble-border);
         border-radius: 11px;
         border-bottom-left-radius: 3px;
-        background: var(--dsw-alias-bg-layer-2);
-        color: var(--dsw-alias-label-secondary);
+        background: var(--vw-chat-assistant-bubble-bg);
+        color: var(--vw-chat-assistant-bubble-fg);
         font-size: 11px;
         line-height: 1.45;
         overflow-wrap: anywhere;
@@ -601,7 +621,7 @@ window.__ModuleLoader__.load({
         width: 4px;
         height: 4px;
         border-radius: 50%;
-        background: var(--dsw-alias-brand-primary);
+        background: var(--vw-chat-assistant-bubble-dots);
         animation: vw-chat-blink 1.1s infinite ease-in-out both;
       }
       .vw-chat-dots span:nth-child(2) {
@@ -1459,7 +1479,7 @@ window.__ModuleLoader__.load({
           className: 'vw-chat-panel',
           id: panelId,
           role: 'dialog',
-          'aria-label': t('chatDialogLabel'),
+          'aria-label': t(kind === 'app' ? 'chatDialogLabelApp' : 'chatDialogLabelHome'),
         },
         h('div', { className: 'vw-chat-panel-head' },
           h('div', { className: 'vw-chat-panel-heading' },
@@ -1477,7 +1497,7 @@ window.__ModuleLoader__.load({
           ref: listRef,
           role: 'log',
           'aria-live': 'polite',
-          'aria-label': t('chatDialogLabel'),
+          'aria-label': t(kind === 'app' ? 'chatDialogLabelApp' : 'chatDialogLabelHome'),
         },
         empty
           ? h('div', { className: 'vw-chat-empty' },

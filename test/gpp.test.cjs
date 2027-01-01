@@ -105,7 +105,7 @@ app-order: 5
 
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
   assert.equal(packageJson.name, 'dsh-gpp')
-  assert.equal(packageJson.version, '2.2.1')
+  assert.equal(packageJson.version, '2.2.2')
   for (const asset of ['gpp-home.html', 'survey-app.html', 'drawing-app.html']) {
     assert.ok(packageJson.files.includes('runtime/*.html'), 'runtime page templates are published with the package')
     assert.ok(fs.existsSync(path.join(root, 'runtime', asset)), `host runtime asset ${asset} exists`)
@@ -1343,6 +1343,16 @@ app-order: 5
   assert.match(clientSource, /\.vw-chat-panel \{[\s\S]{0,700}max-height: min\(420px, 58vh\)/, 'the panel height is bounded')
   assert.match(clientSource, /className: open \? 'vw-chat vw-chat-expanded' : 'vw-chat'/,
     'opening the transcript marks the composer as expanded and closing restores it')
+  assert.match(clientSource, /--vw-chat-user-bubble-bg: #dcfce7;[\s\S]{0,500}--vw-chat-assistant-bubble-bg: #dbeafe;/,
+    'the GPP dialogue uses green for user bubbles and blue for AI bubbles in the light theme')
+  assert.match(clientSource, /body\[data-ds-dark-theme\] \.vw-chat \{[\s\S]{0,500}--vw-chat-user-bubble-bg: #123b27;[\s\S]{0,400}--vw-chat-assistant-bubble-bg: #122d4a;/,
+    'the GPP dialogue keeps green user bubbles and blue AI bubbles in the dark theme')
+  assert.match(clientSource, /\.vw-chat-msg\.vw-chat-user \{[\s\S]{0,240}background: var\(--vw-chat-user-bubble-bg\);[\s\S]{0,100}color: var\(--vw-chat-user-bubble-fg\);/,
+    'user bubbles consume the green bubble tokens')
+  assert.match(clientSource, /\.vw-chat-msg\.vw-chat-assistant \{[\s\S]{0,240}background: var\(--vw-chat-assistant-bubble-bg\);[\s\S]{0,100}color: var\(--vw-chat-assistant-bubble-fg\);/,
+    'AI reply bubbles consume the blue bubble tokens')
+  assert.match(clientSource, /\.vw-chat-busy \{[\s\S]{0,320}border: 1px dashed var\(--vw-chat-assistant-bubble-border\);[\s\S]{0,160}background: var\(--vw-chat-assistant-bubble-bg\);[\s\S]{0,100}color: var\(--vw-chat-assistant-bubble-fg\);/,
+    'the thinking bubble shares the blue AI bubble palette')
   assert.match(clientSource, /\.vw-chat\.vw-chat-expanded \.vw-chat-composer \{[\s\S]{0,400}border-radius: 16px 16px 0 0;[\s\S]{0,160}background: var\(--dsw-alias-bg-layer-1\);[\s\S]{0,80}box-shadow: none;/,
     'the open composer drops its round bottom and becomes the flush top of the transcript surface')
   assert.match(clientSource, /\.vw-chat-panel \{[\s\S]{0,800}right: 0;[\s\S]{0,60}left: 0;[\s\S]{0,700}border-top: 0;[\s\S]{0,160}border-radius: 0 0 16px 16px;[\s\S]{0,220}background: var\(--dsw-alias-bg-layer-1\);/,
@@ -1359,10 +1369,28 @@ app-order: 5
   assert.match(clientSource, /GPP 正在处理…|chatThinking/, 'the dialogue shows a working indicator')
   assert.match(clientSource, /chatThinking: '思考中…'/, 'the working indicator is a short thinking label')
   assert.match(clientSource, /chatUsingTool: '正在调用 \{tool\}…'/, 'active tools are named briefly inside the dialogue')
-  assert.match(clientSource, /chatPlaceholderHome: '让 GPP AI 帮你操作主屏、打开应用…'/,
-    'the idle home watermark explains the dialog purpose')
-  assert.match(clientSource, /chatPlaceholderApp: '让应用 AI 帮你操作当前应用…'/,
-    'the idle app watermark explains the dialog purpose')
+  assert.match(clientSource, /chatPlaceholderHome: '让 GPP 会话帮你操作主屏、打开应用…'/,
+    'the idle home watermark explains the GPP session purpose')
+  assert.match(clientSource, /chatPlaceholderApp: '让 APP 会话帮你操作当前应用…'/,
+    'the idle app watermark explains the APP session purpose')
+  assert.match(clientSource, /chatDialogLabelHome: 'GPP session'[\s\S]{0,120}chatDialogLabelApp: 'APP session'/,
+    'the English dialogue labels name the GPP session and APP session')
+  assert.match(clientSource, /chatDialogLabelHome: 'GPP 会话'[\s\S]{0,100}chatDialogLabelApp: 'APP 会话'/,
+    'the Chinese dialogue labels name the GPP 会话 and APP 会话')
+  assert.match(clientSource, /chatTitleHome: 'GPP session'[\s\S]{0,80}chatTitleApp: '\{title\} · APP session'/,
+    'the English dialogue title switches from GPP session to APP session inside an app')
+  assert.match(clientSource, /chatTitleHome: 'GPP 会话'[\s\S]{0,80}chatTitleApp: '\{title\} · APP 会话'/,
+    'the dialogue title switches from GPP 会话 to APP 会话 inside an app')
+  assert.match(clientSource, /chatHintHome: '当前对话由 GPP 会话处理'/,
+    'the home dialogue hint uses the GPP 会话 name')
+  assert.match(clientSource, /chatHintApp: 'APP 会话 · 已载入应用定位与退出方式'/,
+    'the app dialogue hint uses the APP 会话 name')
+  assert.match(clientSource, /chatEmptyHome: '告诉 GPP 会话你想在主屏做什么，比如“打开调查问卷”。'/,
+    'the empty home dialogue addresses the GPP 会话')
+  assert.match(clientSource, /chatEmptyApp: '这是 \{title\} 的 APP 会话。告诉它你想在这个应用里做什么。'/,
+    'the empty app dialogue addresses the APP 会话')
+  assert.match(clientSource, /t\(kind === 'app' \? 'chatDialogLabelApp' : 'chatDialogLabelHome'\)/,
+    'dialogue accessibility labels follow the active session kind')
   assert.match(clientSource, /chatAiHintThinking: 'AI 正在思考，请稍候…'/, 'busy thinking uses a short AI reminder')
   assert.match(clientSource, /chatAiHintTool: 'AI 正在执行操作，请稍候…'/, 'busy tool work uses a short AI reminder')
   assert.match(clientSource, /\.vw-chat-input\.vw-chat-ai-hint::placeholder \{[^}]*color: #2563eb;[^}]*opacity: 1;/,
